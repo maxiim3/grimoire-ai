@@ -20,6 +20,7 @@ import {
   toPromptSearchCriteria,
 } from "./catalog-filter";
 import { CatalogFilterDropdown } from "./CatalogFilterDropdown";
+import { groupPromptsByCategory } from "./prompt-presentation";
 import { PromptDetail } from "./PromptDetail";
 import { PromptFieldForm } from "./PromptFieldForm";
 import { getCategoryVisual } from "./sdlc-theme";
@@ -93,6 +94,15 @@ export function PromptListView({
   );
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const isSearching = searchText.trim().length > 0;
+
+  const groupedOthers = useMemo(
+    () =>
+      catalog && !isSearching
+        ? groupPromptsByCategory(others, catalog.config.categories)
+        : [],
+    [catalog, isSearching, others],
+  );
 
   async function handleResetRanking(prompt: Prompt) {
     await resetRanking(prompt);
@@ -120,9 +130,6 @@ export function PromptListView({
             : `${fields.length} champs à remplir`,
       });
     }
-    accessories.push({
-      tag: { value: categoryLabel, color: categoryVisual.color },
-    });
 
     return (
       <List.Item
@@ -230,21 +237,36 @@ export function PromptListView({
           title="Aucun prompt trouvé"
           description="Essaie un autre contexte, phase SDLC ou tag."
         />
-      ) : favorites.length > 0 ? (
+      ) : isSearching ? (
         <>
-          <List.Section title="Favoris" subtitle={String(favorites.length)}>
-            {favorites.map(renderPromptItem)}
-          </List.Section>
+          {favorites.length > 0 ? (
+            <List.Section title="Favoris" subtitle={String(favorites.length)}>
+              {favorites.map(renderPromptItem)}
+            </List.Section>
+          ) : null}
           {others.length > 0 ? (
-            <List.Section title="Prompts" subtitle={String(others.length)}>
+            <List.Section title="Résultats" subtitle={String(others.length)}>
               {others.map(renderPromptItem)}
             </List.Section>
           ) : null}
         </>
       ) : (
-        <List.Section title="Prompts" subtitle={String(others.length)}>
-          {others.map(renderPromptItem)}
-        </List.Section>
+        <>
+          {favorites.length > 0 ? (
+            <List.Section title="Favoris" subtitle={String(favorites.length)}>
+              {favorites.map(renderPromptItem)}
+            </List.Section>
+          ) : null}
+          {groupedOthers.map(({ category, prompts }) => (
+            <List.Section
+              key={category.id}
+              title={category.label}
+              subtitle={String(prompts.length)}
+            >
+              {prompts.map(renderPromptItem)}
+            </List.Section>
+          ))}
+        </>
       )}
     </List>
   );
