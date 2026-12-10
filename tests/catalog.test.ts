@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadCatalog } from "../src/application/load-catalog";
 import { searchCatalogPrompts } from "../src/application/search-prompts";
 import { CatalogValidationError } from "../src/domain/catalog";
+import {
+  partitionPromptsByFavorites,
+  toggleFavoriteId,
+} from "../src/domain/favorites";
+import { extractPromptFields } from "../src/domain/fields";
 import { FilesystemCatalogSource } from "../src/infrastructure/filesystem-catalog-source";
 
 const VALID_CONFIG = {
@@ -267,6 +272,176 @@ Signale les régressions et cas limites.
     expect(
       searchCatalogPrompts(catalog, "introuvable").map((p) => p.id),
     ).toEqual([]);
+  });
+
+  it("filters prompts by category, by tag, and combines filter with text search including tags", async () => {
+    const dir = await createTempCatalogDir(VALID_CONFIG, {
+      "diagnostic-bug.md": `---
+keyword: "::debug"
+title: "Diagnostic de bug"
+category: "investigation"
+usageNote: "Erreur avec stack trace."
+tags:
+  - "essentiel"
+  - "sans-modif"
+---
+Analyse le problème sans modifier de fichier.
+`,
+      "hypotheses-bug.md": `---
+keyword: "::hypo"
+title: "Hypothèses de cause racine"
+category: "investigation"
+usageNote: "Lister les pistes possibles."
+tags:
+  - "session-neuve"
+---
+Propose trois hypothèses classées par probabilité.
+`,
+      "revue-code.md": `---
+keyword: "::revue"
+title: "Revue critique du diff"
+category: "relecture"
+usageNote: "Vérification avant PR."
+tags:
+  - "essentiel"
+  - "sans-modif"
+---
+Signale les régressions et cas limites.
+`,
+    });
+
+    const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
+
+    // Category filter alone
+    expect(
+      searchCatalogPrompts(catalog, { categoryId: "investigation" }).map(
+        (p) => p.id,
+      ),
+    ).toEqual(["diagnostic-bug", "hypotheses-bug"]);
+
+    // Tag filter alone
+    expect(
+      searchCatalogPrompts(catalog, { tagId: "essentiel" }).map((p) => p.id),
+    ).toEqual(["diagnostic-bug", "revue-code"]);
+
+    // Category + text search matching a Tag (Category x Tag crossing)
+    expect(
+      searchCatalogPrompts(catalog, {
+        categoryId: "investigation",
+        query: "sans-modif",
+      }).map((p) => p.id),
+    ).toEqual(["diagnostic-bug"]);
+
+    // Tag + text search matching Keyword/title
+    expect(
+      searchCatalogPrompts(catalog, {
+        tagId: "essentiel",
+        query: "::revue",
+      }).map((p) => p.id),
+    ).toEqual(["revue-code"]);
+
+    // Combined Category + Tag + query
+    expect(
+      searchCatalogPrompts(catalog, {
+        categoryId: "investigation",
+        tagId: "session-neuve",
+        query: "hypotheses",
+      }).map((p) => p.id),
+    ).toEqual(["hypotheses-bug"]);
+
+    // Empty criteria returns all prompts
+    expect(searchCatalogPrompts(catalog, {}).map((p) => p.id)).toEqual([
+      "diagnostic-bug",
+      "hypotheses-bug",
+      "revue-code",
+    ]);
+  });
+});
+
+describe("Favorites", () => {
+  it("pins favorites without duplicating them in the main list, preserves order, ignores stale ids, and toggles cleanly", async () => {
+    const dir = await createTempCatalogDir(VALID_CONFIG, {
+      "alpha.md": `---
+keyword: "::alpha"
+title: "Alpha"
+category: "investigation"
+usageNote: "Premier prompt."
+---
+Contenu alpha.
+`,
+      "beta.md": `---
+keyword: "::beta"
+title: "Beta"
+category: "relecture"
+usageNote: "Deuxième prompt."
+---
+Contenu beta.
+`,
+      "gamma.md": `---
+keyword: "::gamma"
+title: "Gamma"
+category: "relecture"
+usageNote: "Troisième prompt."
+---
+Contenu gamma.
+`,
+    });
+
+    const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
+
+    const initialFavorites = toggleFavoriteId([], "gamma");
+    expect(initialFavorites).toEqual(["gamma"]);
+
+    const withTwoFavorites = toggleFavoriteId(initialFavorites, "alpha");
+    expect(withTwoFavorites).toEqual(["gamma", "alpha"]);
+
+    // Partitioning preserves the input prompt order (e.g. frecency order) and ignores unknown IDs
+    const partitioned = partitionPromptsByFavorites(catalog.prompts, [
+      ...withTwoFavorites,
+      "prompt-supprime",
+    ]);
+    expect(partitioned.favorites.map((p) => p.id)).toEqual(["alpha", "gamma"]);
+    expect(partitioned.others.map((p) => p.id)).toEqual(["beta"]);
+
+    // Toggling an existing favorite removes it
+    const afterRemoval = toggleFavoriteId(withTwoFavorites, "gamma");
+    expect(afterRemoval).toEqual(["alpha"]);
+  });
+});
+
+describe("Prompt fields extraction", () => {
+  it("extracts unique named {{field}} tokens in order of appearance and returns empty list when none exist", async () => {
+    const dir = await createTempCatalogDir(VALID_CONFIG, {
+      "avec-champs.md": `---
+keyword: "::champs"
+title: "Avec champs"
+category: "investigation"
+usageNote: "Prompt paramétré."
+---
+Analyse {{fichier}} pour corriger {{erreur}} sans casser {{fichier}} ni {{ cas_limite }}.
+`,
+      "sans-champ.md": `---
+keyword: "::direct"
+title: "Sans champ"
+category: "relecture"
+usageNote: "Collage direct."
+---
+Relis le diff et signale les régressions.
+`,
+    });
+
+    const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
+    const withFields = catalog.prompts.find((p) => p.id === "avec-champs");
+    const withoutFields = catalog.prompts.find((p) => p.id === "sans-champ");
+
+    expect(withFields).toBeDefined();
+    expect(withoutFields).toBeDefined();
+    expect(extractPromptFields(withFields!.content)).toEqual([
+      "fichier",
+      "erreur",
+      "cas_limite",
+    ]);
+    expect(extractPromptFields(withoutFields!.content)).toEqual([]);
   });
 });
 

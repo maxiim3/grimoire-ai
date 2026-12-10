@@ -1,4 +1,10 @@
-import { Prompt } from "./catalog";
+import { CategoryId, Prompt, TagId } from "./catalog";
+
+export interface PromptSearchCriteria {
+  readonly query?: string;
+  readonly categoryId?: CategoryId;
+  readonly tagId?: TagId;
+}
 
 function normalizeForSearch(value: string): string {
   return value
@@ -9,14 +15,33 @@ function normalizeForSearch(value: string): string {
 
 export function searchPrompts(
   prompts: readonly Prompt[],
-  query: string,
+  queryOrCriteria: string | PromptSearchCriteria,
 ): readonly Prompt[] {
-  const normalizedQuery = normalizeForSearch(query.trim());
-  if (normalizedQuery.length === 0) {
+  const criteria: PromptSearchCriteria =
+    typeof queryOrCriteria === "string"
+      ? { query: queryOrCriteria }
+      : queryOrCriteria;
+
+  const normalizedQuery = normalizeForSearch((criteria.query ?? "").trim());
+  const { categoryId, tagId } = criteria;
+
+  if (normalizedQuery.length === 0 && !categoryId && !tagId) {
     return prompts;
   }
 
   return prompts.filter((prompt) => {
+    if (categoryId && prompt.category !== categoryId) {
+      return false;
+    }
+
+    if (tagId && !prompt.tags.includes(tagId)) {
+      return false;
+    }
+
+    if (normalizedQuery.length === 0) {
+      return true;
+    }
+
     const searchableFields = [
       prompt.title,
       prompt.keyword,

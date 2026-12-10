@@ -1,9 +1,11 @@
 import { Catalog, Prompt } from "../domain/catalog";
-import { searchPrompts } from "../domain/search";
+import { PromptSearchCriteria, searchPrompts } from "../domain/search";
+
+export type { PromptSearchCriteria };
 
 export function searchCatalogPrompts(
   catalog: Catalog,
-  query: string,
+  queryOrCriteria: string | PromptSearchCriteria,
 ): readonly Prompt[] {
-  return searchPrompts(catalog.prompts, query);
+  return searchPrompts(catalog.prompts, queryOrCriteria);
 }
