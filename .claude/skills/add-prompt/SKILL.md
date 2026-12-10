@@ -13,17 +13,19 @@ description: Guide pas à pas pour ajouter ou modifier un Prompt dans le catalog
 
 2. **Créer ou éditer le fichier Markdown** dans `assets/prompts/<id>.md` :
    - Nom de fichier en `kebab-case` sans préfixe `_`.
-   - Frontmatter YAML requis : `title`, `category`, `usageNote` ; `tags` optionnel (uniquement parmi `essentiel`, `sans-modif`, `session-neuve`) ; `contextTags` (au moins 3 termes métier/synonymes FR/EN pour la recherche sémantique). Ne pas ajouter de champ `keyword`.
+   - Frontmatter YAML requis : `title`, `category`, `usageNote` ; `tags` optionnel (valeurs définies dans `assets/prompts/config.json`) ; `contextTags` (au moins 3 termes métier/synonymes FR/EN pour la recherche sémantique).
    - Corps Markdown en français, non vide.
-   - Utiliser `{{name}}` (motif `[a-z][a-z0-9_-]*`) pour chaque **Field** à saisir avant collage ; ne jamais utiliser `{cursor}`.
+   - Utiliser `{{name}}` (motif `[a-z][a-z0-9_-]*`) pour chaque **Field** à saisir avant collage.
 
 3. **Valider localement avec `pnpm`** :
+
    ```bash
    pnpm test
    pnpm lint
    pnpm typecheck
    pnpm build
    ```
+
    Corriger toute erreur de validation avant de poursuivre.
 
 4. **Proposer le diff et demander confirmation** :
