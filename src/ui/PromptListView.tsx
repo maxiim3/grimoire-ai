@@ -12,7 +12,7 @@ import { useFrecencySorting } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { getPromptFields } from "../application/render-prompt";
 import { searchPrompts } from "../application/search-prompts";
-import { Catalog, Prompt, TagId } from "../domain/catalog";
+import { Catalog, CategoryId, Prompt, TagId } from "../domain/catalog";
 import { partitionPromptsByFavorites } from "../domain/favorites";
 import {
   ALL_CATALOG_FILTER,
@@ -22,6 +22,7 @@ import {
 import { CatalogFilterDropdown } from "./CatalogFilterDropdown";
 import { PromptDetail } from "./PromptDetail";
 import { PromptFieldForm } from "./PromptFieldForm";
+import { getCategoryVisual } from "./sdlc-theme";
 
 interface PromptListViewProps {
   readonly catalog: Catalog | null;
@@ -42,7 +43,7 @@ export function PromptListView({
   const [filter, setFilter] = useState<CatalogFilter>(ALL_CATALOG_FILTER);
 
   const categoryLabels = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<CategoryId, string>();
     if (catalog) {
       for (const category of catalog.config.categories) {
         map.set(category.id, category.label);
@@ -80,8 +81,11 @@ export function PromptListView({
       return [];
     }
     const criteria = toPromptSearchCriteria(searchText, filter);
-    return searchPrompts(sortedPrompts, criteria, { tagLabels });
-  }, [catalog, sortedPrompts, searchText, filter, tagLabels]);
+    return searchPrompts(sortedPrompts, criteria, {
+      categoryLabels,
+      tagLabels,
+    });
+  }, [catalog, sortedPrompts, searchText, filter, categoryLabels, tagLabels]);
 
   const { favorites, others } = useMemo(
     () => partitionPromptsByFavorites(filteredPrompts, favoriteIds),
@@ -103,7 +107,22 @@ export function PromptListView({
     const isFavorite = favoriteSet.has(prompt.id);
     const categoryLabel =
       categoryLabels.get(prompt.category) ?? prompt.category;
+    const categoryVisual = getCategoryVisual(prompt.category);
     const fields = getPromptFields(prompt);
+
+    const accessories: List.Item.Accessory[] = [];
+    if (fields.length > 0) {
+      accessories.push({
+        icon: { source: Icon.TextInput, tintColor: Color.Orange },
+        tooltip:
+          fields.length === 1
+            ? "1 champ à remplir"
+            : `${fields.length} champs à remplir`,
+      });
+    }
+    accessories.push({
+      tag: { value: categoryLabel, color: categoryVisual.color },
+    });
 
     return (
       <List.Item
@@ -111,10 +130,10 @@ export function PromptListView({
         icon={
           isFavorite
             ? { source: Icon.Star, tintColor: Color.Yellow }
-            : undefined
+            : { source: categoryVisual.icon, tintColor: categoryVisual.color }
         }
         title={prompt.title}
-        accessories={[{ tag: prompt.keyword }]}
+        accessories={accessories}
         detail={
           <PromptDetail
             prompt={prompt}
@@ -189,7 +208,7 @@ export function PromptListView({
       isShowingDetail
       filtering={false}
       onSearchTextChange={setSearchText}
-      searchBarPlaceholder="Rechercher par titre, mot-clé (::debug), usage ou tag..."
+      searchBarPlaceholder="Rechercher par usage, phase SDLC, contexte (bug, pr, archi, ci)..."
       searchBarAccessory={
         <CatalogFilterDropdown
           config={catalog?.config ?? null}
@@ -209,7 +228,7 @@ export function PromptListView({
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="Aucun prompt trouvé"
-          description="Essaie un autre mot-clé, filtre ou tag."
+          description="Essaie un autre contexte, phase SDLC ou tag."
         />
       ) : favorites.length > 0 ? (
         <>
@@ -223,7 +242,9 @@ export function PromptListView({
           ) : null}
         </>
       ) : (
-        others.map(renderPromptItem)
+        <List.Section title="Prompts" subtitle={String(others.length)}>
+          {others.map(renderPromptItem)}
+        </List.Section>
       )}
     </List>
   );

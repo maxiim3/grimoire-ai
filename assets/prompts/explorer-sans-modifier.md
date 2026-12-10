@@ -1,10 +1,16 @@
 ---
-keyword: "::explore"
 title: "Explorer sans modifier"
-category: "cadrage"
+category: "decouverte"
 usageNote: "Avant toute tâche dans une zone du code que tu connais mal."
 tags:
   - "sans-modif"
+contextTags:
+  - "lecture-seule"
+  - "codebase"
+  - "comprehension"
+  - "zone-inconnue"
+  - "audit"
+  - "recherche"
 ---
 Ne modifie rien pour l'instant : lis le code concerné et explique-moi comment ça marche.
 - Points d'entrée, modules impliqués et sens des flux de données (Mermaid, 8 nœuds max).

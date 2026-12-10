@@ -1,10 +1,16 @@
 ---
-keyword: "::debug"
 title: "Debug par la cause racine"
-category: "investigation"
+category: "debug"
 usageNote: "Bug reproductible, ou erreur avec stack trace."
 tags:
   - "essentiel"
+contextTags:
+  - "bug"
+  - "root-cause"
+  - "stack-trace"
+  - "incident"
+  - "diagnostic"
+  - "correctif"
 ---
 Pas de correctif avant la cause racine.
 1. Reproduis le problème, idéalement avec un test qui échoue.

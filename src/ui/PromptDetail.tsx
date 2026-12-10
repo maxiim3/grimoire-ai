@@ -1,24 +1,13 @@
 import { Color, List } from "@raycast/api";
 import { getPromptFields } from "../application/render-prompt";
 import { Prompt, TagId } from "../domain/catalog";
+import { formatPromptPreviewMarkdown } from "./prompt-presentation";
+import { getCategoryVisual, getTagColor } from "./sdlc-theme";
 
 interface PromptDetailProps {
   readonly prompt: Prompt;
   readonly categoryLabel: string;
   readonly tagLabels: ReadonlyMap<TagId, string>;
-}
-
-function getTagColor(tagId: TagId): Color {
-  switch (tagId) {
-    case "essentiel":
-      return Color.Yellow;
-    case "sans-modif":
-      return Color.Blue;
-    case "session-neuve":
-      return Color.Purple;
-    default:
-      return Color.SecondaryText;
-  }
 }
 
 export function PromptDetail({
@@ -27,25 +16,21 @@ export function PromptDetail({
   tagLabels,
 }: PromptDetailProps) {
   const fields = getPromptFields(prompt);
+  const categoryVisual = getCategoryVisual(prompt.category);
 
   return (
     <List.Item.Detail
-      markdown={prompt.content}
+      markdown={formatPromptPreviewMarkdown(prompt)}
       metadata={
         <List.Item.Detail.Metadata>
           <List.Item.Detail.Metadata.Label
-            title="Usage"
-            text={prompt.usageNote}
+            title="Phase SDLC"
+            icon={{
+              source: categoryVisual.icon,
+              tintColor: categoryVisual.color,
+            }}
+            text={{ value: categoryLabel, color: categoryVisual.color }}
           />
-          <List.Item.Detail.Metadata.Label
-            title="Catégorie"
-            text={categoryLabel}
-          />
-          <List.Item.Detail.Metadata.Label
-            title="Mot-clé"
-            text={prompt.keyword}
-          />
-          <List.Item.Detail.Metadata.Separator />
           {prompt.tags.length > 0 ? (
             <List.Item.Detail.Metadata.TagList title="Tags">
               {prompt.tags.map((tagId) => (
@@ -56,9 +41,13 @@ export function PromptDetail({
                 />
               ))}
             </List.Item.Detail.Metadata.TagList>
-          ) : (
-            <List.Item.Detail.Metadata.Label title="Tags" text="Aucun" />
-          )}
+          ) : null}
+          {prompt.contextTags.length > 0 ? (
+            <List.Item.Detail.Metadata.Label
+              title="Contextes"
+              text={prompt.contextTags.join(" · ")}
+            />
+          ) : null}
           {fields.length > 0 ? (
             <List.Item.Detail.Metadata.TagList title="Champs">
               {fields.map((field) => (
@@ -69,12 +58,7 @@ export function PromptDetail({
                 />
               ))}
             </List.Item.Detail.Metadata.TagList>
-          ) : (
-            <List.Item.Detail.Metadata.Label
-              title="Champs"
-              text="Aucun (collage direct)"
-            />
-          )}
+          ) : null}
         </List.Item.Detail.Metadata>
       }
     />

@@ -19,11 +19,11 @@ export interface CatalogConfig {
 
 export interface Prompt {
   readonly id: string;
-  readonly keyword: string;
   readonly title: string;
   readonly category: CategoryId;
   readonly usageNote: string;
   readonly tags: readonly TagId[];
+  readonly contextTags: readonly string[];
   readonly content: string;
 }
 
@@ -151,7 +151,6 @@ export function validateCatalog(
   const issues: string[] = [];
   const allowedCategories = new Set(config.categories.map((c) => c.id));
   const allowedTags = new Set(config.tags.map((t) => t.id));
-  const seenKeywords = new Map<string, string>();
   const prompts: Prompt[] = [];
 
   for (const rawPrompt of rawPrompts) {
@@ -162,15 +161,11 @@ export function validateCatalog(
       continue;
     }
 
-    const keyword = asNonEmptyString(frontmatter.keyword);
     const title = asNonEmptyString(frontmatter.title);
     const category = asNonEmptyString(frontmatter.category);
     const usageNote = asNonEmptyString(frontmatter.usageNote);
     const trimmedContent = content.trim();
 
-    if (!keyword) {
-      issues.push(`${filename} : 'keyword' requis et non vide.`);
-    }
     if (!title) {
       issues.push(`${filename} : 'title' requis et non vide.`);
     }
@@ -210,32 +205,37 @@ export function validateCatalog(
       }
     }
 
-    if (keyword) {
-      const normalizedKeyword = keyword.toLowerCase();
-      const existingFilename = seenKeywords.get(normalizedKeyword);
-      if (existingFilename) {
-        issues.push(
-          `${filename} : Keyword dupliqué '${keyword}' (déjà utilisé par ${existingFilename}).`,
-        );
+    const parsedContextTags: string[] = [];
+    if (frontmatter.contextTags !== undefined) {
+      if (!Array.isArray(frontmatter.contextTags)) {
+        issues.push(`${filename} : 'contextTags' doit être une liste.`);
       } else {
-        seenKeywords.set(normalizedKeyword, filename);
+        const seenContextTags = new Set<string>();
+        for (const rawContextTag of frontmatter.contextTags) {
+          const contextTag = asNonEmptyString(rawContextTag);
+          if (!contextTag) {
+            issues.push(
+              `${filename} : 'contextTags' doit contenir uniquement des chaînes non vides.`,
+            );
+            continue;
+          }
+          const normalizedKey = contextTag.toLowerCase();
+          if (!seenContextTags.has(normalizedKey)) {
+            seenContextTags.add(normalizedKey);
+            parsedContextTags.push(contextTag);
+          }
+        }
       }
     }
 
-    if (
-      keyword &&
-      title &&
-      category &&
-      usageNote &&
-      trimmedContent.length > 0
-    ) {
+    if (title && category && usageNote && trimmedContent.length > 0) {
       prompts.push({
         id,
-        keyword,
         title,
         category,
         usageNote,
         tags: parsedTags,
+        contextTags: parsedContextTags,
         content: trimmedContent,
       });
     }

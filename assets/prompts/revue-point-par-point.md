@@ -1,10 +1,16 @@
 ---
-keyword: "::point"
 title: "Revue point par point"
 category: "lecture"
 usageNote: "Quand un plan est trop dense et soulève plusieurs questions à éclaircir une par une."
 tags:
   - "sans-modif"
+contextTags:
+  - "clarification"
+  - "questions"
+  - "plan-dense"
+  - "arbitrage"
+  - "pas-a-pas"
+  - "validation"
 ---
 Ta réponse est trop dense pour que je la valide d'un bloc. On va la reprendre point par point, sans rien perdre.
 1. Dresse d'abord la liste numérotée de tous les points de ta réponse et de ton investigation : décisions, hypothèses, risques, questions ouvertes, éléments que tu as vérifiés. Une ligne par point, rien d'omis, rien d'ajouté. Attends que je confirme la liste.

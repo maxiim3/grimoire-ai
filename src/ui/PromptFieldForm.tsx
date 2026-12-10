@@ -15,6 +15,7 @@ import { useState } from "react";
 import { renderPrompt } from "../application/render-prompt";
 import { Prompt } from "../domain/catalog";
 import { MissingPromptFieldsError } from "../domain/fields";
+import { formatFieldLabel } from "./prompt-presentation";
 
 interface PromptFieldFormProps {
   readonly prompt: Prompt;
@@ -115,12 +116,12 @@ export function PromptFieldForm({
         </ActionPanel>
       }
     >
-      <Form.Description title={prompt.keyword} text={prompt.usageNote} />
+      <Form.Description title="Usage" text={prompt.usageNote} />
       {fields.map((field, index) => (
         <Form.TextArea
           key={field}
           id={field}
-          title={field}
+          title={formatFieldLabel(field)}
           placeholder={`Valeur pour {{${field}}}...`}
           value={values[field] ?? ""}
           error={errors[field]}

@@ -1,9 +1,15 @@
 ---
-keyword: "::ctx"
 title: "Demande précise (gabarit)"
 category: "cadrage"
 usageNote: "À la place de « corrige le bug » ou « ajoute telle fonctionnalité »."
 tags: []
+contextTags:
+  - "ticket"
+  - "prompting"
+  - "brief"
+  - "perimetre"
+  - "criteres"
+  - "demande"
 ---
 Symptôme ou besoin : {{besoin}}
 Où regarder : 

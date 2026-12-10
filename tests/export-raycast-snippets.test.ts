@@ -24,10 +24,9 @@ const { createTempCatalogDir, cleanup } =
 afterEach(cleanup);
 
 describe("Export Raycast Snippets JSON", () => {
-  it("exports prompts as Raycast-compatible snippets ordered by Category order with {name, text, keyword}", async () => {
+  it("exports prompts as Raycast-compatible snippets ordered by Category order with {name, text, keyword: ''}", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "debug.md": `---
-keyword: "::debug"
 title: "Debug par la cause racine"
 category: "investigation"
 usageNote: "Bug reproductible."
@@ -37,7 +36,6 @@ tags:
 Identifie la cause racine avant de corriger.
 `,
       "explore.md": `---
-keyword: "::explore"
 title: "Explorer sans modifier"
 category: "cadrage"
 usageNote: "Avant d'agir."
@@ -55,12 +53,12 @@ Lis les fichiers concernés sans rien modifier.
       {
         name: "Comprendre et cadrer · Explorer sans modifier",
         text: "Lis les fichiers concernés sans rien modifier.",
-        keyword: "::explore",
+        keyword: "",
       },
       {
         name: "Investiguer · Debug par la cause racine",
         text: "Identifie la cause racine avant de corriger.",
-        keyword: "::debug",
+        keyword: "",
       },
     ]);
 
@@ -71,7 +69,6 @@ Lis les fichiers concernés sans rien modifier.
   it("converts {{name}} fields outside Markdown code blocks into {argument name=\"name\"} while preserving code blocks and inline code", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "avec-champs-et-code.md": `---
-keyword: "::code"
 title: "Analyse avec exemple"
 category: "investigation"
 usageNote: "Prompt avec champs et code."
@@ -98,7 +95,7 @@ Vérifie ensuite {{cas_limite}} (et laisse {{Majuscule}} tel quel).
     expect(result.snippets).toHaveLength(1);
     expect(result.snippets[0]).toEqual({
       name: "Investiguer · Analyse avec exemple",
-      keyword: "::code",
+      keyword: "",
       text: `Analyse {argument name="fichier"} pour corriger {argument name="erreur"} dans {argument name="fichier"}.
 Garde \`{{inline_ignore}}\` et \`\`{{double_backtick_ignore}}\`\` intacts.
 
@@ -129,7 +126,7 @@ Vérifie ensuite {argument name="cas_limite"} (et laisse {{Majuscule}} tel quel)
     for (const snippet of parsed) {
       expect(Object.keys(snippet).sort()).toEqual(["keyword", "name", "text"]);
       expect(typeof snippet.name).toBe("string");
-      expect(typeof snippet.keyword).toBe("string");
+      expect(snippet.keyword).toBe("");
       expect(typeof snippet.text).toBe("string");
 
       const text = snippet.text as string;

@@ -1,44 +1,59 @@
 {
   "categories": [
     {
-      "id": "lecture",
-      "label": "Lire et valider",
+      "id": "decouverte",
+      "label": "Découverte",
       "order": 1
     },
     {
       "id": "cadrage",
-      "label": "Comprendre et cadrer",
+      "label": "Cadrage",
       "order": 2
     },
     {
       "id": "planification",
-      "label": "Planifier et décider",
+      "label": "Plan & Archi",
       "order": 3
     },
     {
-      "id": "investigation",
-      "label": "Investiguer",
+      "id": "lecture",
+      "label": "Lecture",
       "order": 4
     },
     {
-      "id": "construction",
-      "label": "Construire",
+      "id": "implementation",
+      "label": "Implémentation",
       "order": 5
     },
     {
-      "id": "relecture",
-      "label": "Relire",
+      "id": "refactoring",
+      "label": "Refacto",
       "order": 6
     },
     {
-      "id": "contexte",
-      "label": "Garder le fil",
+      "id": "tests",
+      "label": "Tests & QA",
       "order": 7
     },
     {
-      "id": "automatisation",
-      "label": "Automatiser",
+      "id": "debug",
+      "label": "Debug & Perf",
       "order": 8
+    },
+    {
+      "id": "relecture",
+      "label": "Review & PR",
+      "order": 9
+    },
+    {
+      "id": "contexte",
+      "label": "Session & Contexte",
+      "order": 10
+    },
+    {
+      "id": "automatisation",
+      "label": "CI & Agent Ops",
+      "order": 11
     }
   ],
   "tags": [

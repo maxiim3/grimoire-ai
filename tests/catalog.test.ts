@@ -35,21 +35,23 @@ const { createTempCatalogDir, cleanup } =
 afterEach(cleanup);
 
 describe("Catalog loading", () => {
-  it("loads valid prompts and config, derives stable id from filename slug, and ignores underscore-prefixed templates", async () => {
+  it("loads valid prompts without keyword, derives stable id from filename slug, parses deduplicated contextTags, and ignores underscore-prefixed templates", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "diagnostic-bug.md": `---
-keyword: "::debug"
 title: "Diagnostic de bug"
 category: "investigation"
 usageNote: "Bug reproductible avec stack trace."
 tags:
   - "essentiel"
   - "sans-modif"
+contextTags:
+  - "bug"
+  - "stack-trace"
+  - "bug"
 ---
 Analyse le bug sans modifier aucun fichier.
 `,
       "_template.md": `---
-keyword: "::exemple"
 title: "Template ignoré"
 category: "inconnue"
 usageNote: ""
@@ -72,21 +74,20 @@ Ceci est un fichier modèle.
     expect(catalog.prompts).toEqual([
       {
         id: "diagnostic-bug",
-        keyword: "::debug",
         title: "Diagnostic de bug",
         category: "investigation",
         usageNote: "Bug reproductible avec stack trace.",
         tags: ["essentiel", "sans-modif"],
+        contextTags: ["bug", "stack-trace"],
         content: "Analyse le bug sans modifier aucun fichier.",
       },
     ]);
   });
 
-  it("keeps the prompt id stable based on filename slug even when keyword changes", async () => {
+  it("keeps the prompt id stable based on filename slug and defaults omitted contextTags to empty array", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "mon-prompt-stable.md": `---
-keyword: "::nouveau-mot-cle"
-title: "Prompt stable"
+title: "Nouveau titre"
 category: "investigation"
 usageNote: "Test de stabilité d'identifiant."
 ---
@@ -96,7 +97,8 @@ Contenu du prompt.
 
     const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
     expect(catalog.prompts[0]?.id).toBe("mon-prompt-stable");
-    expect(catalog.prompts[0]?.keyword).toBe("::nouveau-mot-cle");
+    expect(catalog.prompts[0]?.title).toBe("Nouveau titre");
+    expect(catalog.prompts[0]?.contextTags).toEqual([]);
   });
 
   it("rejects missing or malformed YAML frontmatter", async () => {
@@ -110,7 +112,6 @@ Contenu du prompt.
 
     const dirMalformed = await createTempCatalogDir(VALID_CONFIG, {
       "yaml-casse.md": `---
-keyword: "::debug"
 title: [non fermé
 ---
 Contenu.
@@ -122,35 +123,43 @@ Contenu.
     ).rejects.toThrow(CatalogValidationError);
   });
 
-  it("rejects duplicate keywords across prompts (case-insensitive)", async () => {
-    const dir = await createTempCatalogDir(VALID_CONFIG, {
-      "premier.md": `---
-keyword: "::debug"
-title: "Premier"
+  it("rejects invalid contextTags (non-list or empty string entry)", async () => {
+    const dirNonList = await createTempCatalogDir(VALID_CONFIG, {
+      "context-invalide.md": `---
+title: "Contextes invalides"
 category: "investigation"
-usageNote: "Premier usage."
+usageNote: "Usage."
+contextTags: "bug"
 ---
-Contenu 1.
-`,
-      "second.md": `---
-keyword: "::DEBUG"
-title: "Second"
-category: "relecture"
-usageNote: "Second usage."
----
-Contenu 2.
+Contenu.
 `,
     });
 
     await expect(
-      loadCatalog(new FilesystemCatalogSource(dir)),
-    ).rejects.toThrow(/Keyword dupliqué/);
+      loadCatalog(new FilesystemCatalogSource(dirNonList)),
+    ).rejects.toThrow(/contextTags/);
+
+    const dirEmptyEntry = await createTempCatalogDir(VALID_CONFIG, {
+      "context-vide.md": `---
+title: "Contexte vide"
+category: "investigation"
+usageNote: "Usage."
+contextTags:
+  - "bug"
+  - "   "
+---
+Contenu.
+`,
+    });
+
+    await expect(
+      loadCatalog(new FilesystemCatalogSource(dirEmptyEntry)),
+    ).rejects.toThrow(/contextTags/);
   });
 
   it("rejects an unknown category absent from config.json", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "cat-inconnue.md": `---
-keyword: "::inconnu"
 title: "Catégorie inconnue"
 category: "inexistante"
 usageNote: "Usage."
@@ -167,7 +176,6 @@ Contenu.
   it("rejects a tag outside the closed set defined in config.json", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "tag-inconnu.md": `---
-keyword: "::tag"
 title: "Tag inconnu"
 category: "investigation"
 usageNote: "Usage."
@@ -186,7 +194,6 @@ Contenu.
   it("rejects an empty usageNote", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "usage-vide.md": `---
-keyword: "::vide"
 title: "Note vide"
 category: "investigation"
 usageNote: "   "
@@ -202,26 +209,32 @@ Contenu.
 });
 
 describe("Catalog search", () => {
-  it("filters prompts by title, keyword, usageNote, content, and tags (case and accent insensitive)", async () => {
+  it("filters prompts by title, usageNote, category label, tags, contextTags, and content with multi-word AND matching (case and accent insensitive)", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "diagnostic-bug.md": `---
-keyword: "::debug"
 title: "Diagnostic de bug"
 category: "investigation"
 usageNote: "Erreur avec stack trace."
 tags:
   - "essentiel"
   - "sans-modif"
+contextTags:
+  - "crash"
+  - "ci-rouge"
+  - "production"
 ---
 Analyse le problème sans modifier de fichier.
 `,
       "revue-code.md": `---
-keyword: "::revue"
 title: "Revue critique du diff"
 category: "relecture"
 usageNote: "Vérification avant PR."
 tags:
   - "session-neuve"
+contextTags:
+  - "pull-request"
+  - "securite"
+  - "qualite"
 ---
 Signale les régressions et cas limites.
 `,
@@ -232,9 +245,6 @@ Signale les régressions et cas limites.
     expect(searchCatalogPrompts(catalog, "").map((p) => p.id)).toEqual([
       "diagnostic-bug",
       "revue-code",
-    ]);
-    expect(searchCatalogPrompts(catalog, "::debug").map((p) => p.id)).toEqual([
-      "diagnostic-bug",
     ]);
     expect(searchCatalogPrompts(catalog, "critique").map((p) => p.id)).toEqual([
       "revue-code",
@@ -257,42 +267,66 @@ Signale les régressions et cas limites.
     expect(
       searchCatalogPrompts(catalog, "session neuve").map((p) => p.id),
     ).toEqual(["revue-code"]);
+    // Category label search
+    expect(
+      searchCatalogPrompts(catalog, "investiguer").map((p) => p.id),
+    ).toEqual(["diagnostic-bug"]);
+    // Contextual tags search (semantic / multi-word across distinct fields)
+    expect(searchCatalogPrompts(catalog, "crash").map((p) => p.id)).toEqual([
+      "diagnostic-bug",
+    ]);
+    expect(
+      searchCatalogPrompts(catalog, "ci production").map((p) => p.id),
+    ).toEqual(["diagnostic-bug"]);
+    expect(
+      searchCatalogPrompts(catalog, "pr securite").map((p) => p.id),
+    ).toEqual(["revue-code"]);
+    expect(
+      searchCatalogPrompts(catalog, "relire pull-request").map((p) => p.id),
+    ).toEqual(["revue-code"]);
+    // All tokens must match (AND logic)
+    expect(
+      searchCatalogPrompts(catalog, "crash securite").map((p) => p.id),
+    ).toEqual([]);
     expect(
       searchCatalogPrompts(catalog, "introuvable").map((p) => p.id),
     ).toEqual([]);
   });
 
-  it("filters prompts by category, by tag, and combines filter with text search including tags", async () => {
+  it("filters prompts by category, by tag, and combines filter with contextual text search", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "diagnostic-bug.md": `---
-keyword: "::debug"
 title: "Diagnostic de bug"
 category: "investigation"
 usageNote: "Erreur avec stack trace."
 tags:
   - "essentiel"
   - "sans-modif"
+contextTags:
+  - "crash"
 ---
 Analyse le problème sans modifier de fichier.
 `,
       "hypotheses-bug.md": `---
-keyword: "::hypo"
 title: "Hypothèses de cause racine"
 category: "investigation"
 usageNote: "Lister les pistes possibles."
 tags:
   - "session-neuve"
+contextTags:
+  - "intermittent"
 ---
 Propose trois hypothèses classées par probabilité.
 `,
       "revue-code.md": `---
-keyword: "::revue"
 title: "Revue critique du diff"
 category: "relecture"
 usageNote: "Vérification avant PR."
 tags:
   - "essentiel"
   - "sans-modif"
+contextTags:
+  - "pull-request"
 ---
 Signale les régressions et cas limites.
 `,
@@ -326,20 +360,20 @@ Signale les régressions et cas limites.
       }).map((p) => p.id),
     ).toEqual(["revue-code"]);
 
-    // Tag + text search matching Keyword/title
+    // Tag + text search matching contextTag
     expect(
       searchCatalogPrompts(catalog, {
         tagId: "essentiel",
-        query: "::revue",
+        query: "pull-request",
       }).map((p) => p.id),
     ).toEqual(["revue-code"]);
 
-    // Combined Category + Tag + query
+    // Combined Category + Tag + multi-word contextual query
     expect(
       searchCatalogPrompts(catalog, {
         categoryId: "investigation",
         tagId: "session-neuve",
-        query: "hypotheses",
+        query: "hypotheses intermittent",
       }).map((p) => p.id),
     ).toEqual(["hypotheses-bug"]);
 
@@ -349,6 +383,81 @@ Signale les régressions et cas limites.
       "hypotheses-bug",
       "revue-code",
     ]);
+  });
+
+  it("matches semantic synonyms (e.g. 'revoir' -> review/relecture, 'plante' -> bug/crash, 'lent' -> performance), tolerates 1-char typos, and ranks exact matches first", async () => {
+    const dir = await createTempCatalogDir(VALID_CONFIG, {
+      "diagnostic-bug.md": `---
+title: "Diagnostic de bug"
+category: "investigation"
+usageNote: "Erreur avec stack trace."
+contextTags:
+  - "crash"
+  - "root-cause"
+---
+Analyse le problème sans modifier de fichier.
+`,
+      "revue-code.md": `---
+title: "Revue critique du diff"
+category: "relecture"
+usageNote: "Vérification avant PR."
+contextTags:
+  - "code-review"
+  - "pull-request"
+  - "securite"
+---
+Signale les régressions et cas limites.
+`,
+      "perf-mesuree.md": `---
+title: "Performance mesurée"
+category: "investigation"
+usageNote: "Optimiser une requête coûteuse."
+contextTags:
+  - "latence"
+  - "profiling"
+---
+Mesure avant et après optimisation.
+`,
+      "mention-body.md": `---
+title: "Note diverse"
+category: "investigation"
+usageNote: "Autre usage."
+contextTags:
+  - "divers"
+---
+Pense à revoir le texte avant envoi.
+`,
+    });
+
+    const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
+
+    // Semantic synonym expansion: "revoir" -> review / relecture / pull-request
+    const revoirIds = searchCatalogPrompts(catalog, "revoir").map((p) => p.id);
+    expect(revoirIds).toContain("revue-code");
+    expect(revoirIds).toContain("mention-body");
+
+    // Semantic synonym expansion: "plante" -> crash / bug
+    expect(searchCatalogPrompts(catalog, "plante").map((p) => p.id)).toEqual([
+      "diagnostic-bug",
+    ]);
+
+    // Semantic synonym expansion: "lent" -> performance / latence
+    expect(searchCatalogPrompts(catalog, "lent").map((p) => p.id)).toEqual([
+      "perf-mesuree",
+    ]);
+
+    // Typo tolerance (Levenshtein distance 1 on words >= 5 chars)
+    expect(searchCatalogPrompts(catalog, "diagnostc").map((p) => p.id)).toEqual(
+      ["diagnostic-bug"],
+    );
+    expect(searchCatalogPrompts(catalog, "secuite").map((p) => p.id)).toEqual([
+      "revue-code",
+    ]);
+
+    // Relevance ranking: title match ranks ahead of body-only match
+    expect(searchCatalogPrompts(catalog, "revue").map((p) => p.id)[0]).toBe(
+      "revue-code",
+    );
   });
 });
 

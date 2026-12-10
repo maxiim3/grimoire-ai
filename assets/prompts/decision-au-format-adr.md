@@ -1,10 +1,16 @@
 ---
-keyword: "::adr"
 title: "Décision au format ADR"
 category: "planification"
 usageNote: "Quand l'agent te demande de choisir entre plusieurs approches."
 tags:
   - "sans-modif"
+contextTags:
+  - "architecture"
+  - "trade-offs"
+  - "options"
+  - "choix-technique"
+  - "adr"
+  - "design"
 ---
 J'ai une décision à prendre. Format ADR concis :
 - Contexte en 3 lignes.

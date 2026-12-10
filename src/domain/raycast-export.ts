@@ -60,7 +60,7 @@ export function buildRaycastSnippets(catalog: Catalog): BuiltRaycastSnippets {
     return {
       name,
       text,
-      keyword: prompt.keyword,
+      keyword: "",
     };
   });
 

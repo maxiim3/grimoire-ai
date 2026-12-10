@@ -1,10 +1,16 @@
 ---
-keyword: "::nuit"
 title: "Préparer un run sans surveillance"
 category: "automatisation"
 usageNote: "Avant de laisser l'agent tourner seul (nuit, CI, tâche planifiée)."
 tags:
   - "sans-modif"
+contextTags:
+  - "nuit"
+  - "headless"
+  - "cron"
+  - "batch"
+  - "autonomie"
+  - "securite"
 ---
 Avant que je te laisse tourner seul sur cette tâche, réponds à ces 5 points :
 1. À quoi ressemble « terminé » (condition vérifiable) ?

@@ -1,10 +1,16 @@
 ---
-keyword: "::fmt"
 title: "Format de lecture des plans"
 category: "lecture"
 usageNote: "À ajouter à toute demande de plan, d'architecture ou d'investigation."
 tags:
   - "essentiel"
+contextTags:
+  - "lisibilite"
+  - "structuration"
+  - "plan"
+  - "architecture"
+  - "compte-rendu"
+  - "synthese"
 ---
 Format attendu pour ce plan / cette investigation :
 - Cadrage immédiat : décision attendue de moi en 1 ligne, puis le diff conceptuel par rapport à l'existant en 5 lignes max (responsabilités, source de vérité, flux de données, dépendances), avant tout code ou détail d'implémentation.
