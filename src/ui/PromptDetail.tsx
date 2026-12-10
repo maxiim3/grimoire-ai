@@ -1,6 +1,6 @@
 import { Color, List } from "@raycast/api";
+import { getPromptFields } from "../application/render-prompt";
 import { Prompt, TagId } from "../domain/catalog";
-import { extractPromptFields } from "../domain/fields";
 
 interface PromptDetailProps {
   readonly prompt: Prompt;
@@ -26,7 +26,7 @@ export function PromptDetail({
   categoryLabel,
   tagLabels,
 }: PromptDetailProps) {
-  const fields = extractPromptFields(prompt.content);
+  const fields = getPromptFields(prompt);
 
   return (
     <List.Item.Detail
