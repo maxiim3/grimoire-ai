@@ -3,13 +3,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadCatalog } from "../src/application/load-catalog";
+import {
+  getPromptFields,
+  renderPrompt,
+} from "../src/application/render-prompt";
 import { searchCatalogPrompts } from "../src/application/search-prompts";
 import { CatalogValidationError } from "../src/domain/catalog";
 import {
   partitionPromptsByFavorites,
   toggleFavoriteId,
 } from "../src/domain/favorites";
-import { extractPromptFields } from "../src/domain/fields";
+import { MissingPromptFieldsError } from "../src/domain/fields";
 import { FilesystemCatalogSource } from "../src/infrastructure/filesystem-catalog-source";
 
 const VALID_CONFIG = {
@@ -409,8 +413,8 @@ Contenu gamma.
   });
 });
 
-describe("Prompt fields extraction", () => {
-  it("extracts unique named {{field}} tokens in order of appearance and returns empty list when none exist", async () => {
+describe("Prompt fields extraction and rendering", () => {
+  it("extracts only strict {{[a-z][a-z0-9_-]*}} fields deduplicated in order of appearance and ignores invalid tokens", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "avec-champs.md": `---
 keyword: "::champs"
@@ -418,7 +422,9 @@ title: "Avec champs"
 category: "investigation"
 usageNote: "Prompt paramétré."
 ---
-Analyse {{fichier}} pour corriger {{erreur}} sans casser {{fichier}} ni {{ cas_limite }}.
+Analyse {{fichier_1}} pour corriger {{erreur-critique}} sans casser {{fichier_1}}.
+Ignorés : {{ espace }}, {{Majuscule}}, {{1digit}}, {{_underscore}}, {{-tiret}}, {{point.nom}}, {{}}, {cursor}.
+Ensuite vérifie {{cas_limite}}.
 `,
       "sans-champ.md": `---
 keyword: "::direct"
@@ -436,12 +442,144 @@ Relis le diff et signale les régressions.
 
     expect(withFields).toBeDefined();
     expect(withoutFields).toBeDefined();
-    expect(extractPromptFields(withFields!.content)).toEqual([
-      "fichier",
-      "erreur",
+    expect(getPromptFields(withFields!)).toEqual([
+      "fichier_1",
+      "erreur-critique",
       "cas_limite",
     ]);
-    expect(extractPromptFields(withoutFields!.content)).toEqual([]);
+    expect(getPromptFields(withoutFields!)).toEqual([]);
+  });
+
+  it("ignores {{field}} tokens inside Markdown fenced code blocks and inline code spans", async () => {
+    const dir = await createTempCatalogDir(VALID_CONFIG, {
+      "avec-code.md": `---
+keyword: "::code"
+title: "Avec blocs de code"
+category: "investigation"
+usageNote: "Exemple de code contenant des doubles accolades."
+---
+Explique {{probleme}} en t'appuyant sur \`{{inline_ignore}}\` et \`\`{{multi_backtick_ignore}}\`\`.
+
+\`\`\`yaml
+name: "{{fenced_backtick_ignore}}"
+\`\`\`
+
+~~~ts
+const tpl = "{{fenced_tilde_ignore}}";
+~~~
+
+Un backtick isolé \` ne masque pas {{apres_backtick_isole}}.
+`,
+    });
+
+    const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
+    const prompt = catalog.prompts.find((p) => p.id === "avec-code");
+
+    expect(prompt).toBeDefined();
+    expect(getPromptFields(prompt!)).toEqual([
+      "probleme",
+      "apres_backtick_isole",
+    ]);
+  });
+
+  it("replaces every occurrence of each field outside code blocks while preserving code blocks and direct prompts", async () => {
+    const dir = await createTempCatalogDir(VALID_CONFIG, {
+      "rendu.md": `---
+keyword: "::rendu"
+title: "Rendu multi-occurrences"
+category: "investigation"
+usageNote: "Test de substitution complète."
+---
+Analyse {{fichier}} pour corriger {{erreur}}.
+Ne modifie pas \`{{fichier}}\` dans le code inline :
+
+\`\`\`ts
+const pattern = "{{fichier}} -> {{erreur}}";
+\`\`\`
+
+Vérifie enfin {{fichier}} (coût : {{erreur}}).
+`,
+      "direct.md": `---
+keyword: "::direct"
+title: "Direct"
+category: "relecture"
+usageNote: "Sans champ."
+---
+Relis le diff tel quel.
+`,
+    });
+
+    const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
+    const withFields = catalog.prompts.find((p) => p.id === "rendu")!;
+    const direct = catalog.prompts.find((p) => p.id === "direct")!;
+
+    expect(
+      renderPrompt(withFields, {
+        fichier: "src/app.ts",
+        erreur: "$& $$ TypeError",
+      }),
+    ).toBe(
+      `Analyse src/app.ts pour corriger $& $$ TypeError.
+Ne modifie pas \`{{fichier}}\` dans le code inline :
+
+\`\`\`ts
+const pattern = "{{fichier}} -> {{erreur}}";
+\`\`\`
+
+Vérifie enfin src/app.ts (coût : $& $$ TypeError).`,
+    );
+
+    expect(renderPrompt(direct)).toBe("Relis le diff tel quel.");
+  });
+
+  it("rejects missing, empty, or whitespace-only required fields with MissingPromptFieldsError", async () => {
+    const dir = await createTempCatalogDir(VALID_CONFIG, {
+      "requis.md": `---
+keyword: "::requis"
+title: "Champs requis"
+category: "investigation"
+usageNote: "Validation stricte des champs."
+---
+Analyse {{fichier}}, reproduis {{erreur}} et vérifie {{contexte}} dans {{fichier}}.
+`,
+    });
+
+    const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
+    const prompt = catalog.prompts.find((p) => p.id === "requis")!;
+
+    let caughtError: unknown;
+    try {
+      renderPrompt(prompt, {
+        fichier: "   \n\t ",
+        erreur: "",
+      });
+    } catch (error) {
+      caughtError = error;
+    }
+
+    expect(caughtError).toBeInstanceOf(MissingPromptFieldsError);
+    expect((caughtError as MissingPromptFieldsError).missingFields).toEqual([
+      "fichier",
+      "erreur",
+      "contexte",
+    ]);
+    expect((caughtError as MissingPromptFieldsError).message).toContain(
+      "{{fichier}}",
+    );
+    expect((caughtError as MissingPromptFieldsError).message).toContain(
+      "{{erreur}}",
+    );
+    expect((caughtError as MissingPromptFieldsError).message).toContain(
+      "{{contexte}}",
+    );
+
+    expect(() =>
+      renderPrompt(prompt, {
+        fichier: "src/index.ts",
+        erreur: "NullPointer",
+        contexte: "   ",
+      }),
+    ).toThrow(MissingPromptFieldsError);
   });
 });
 

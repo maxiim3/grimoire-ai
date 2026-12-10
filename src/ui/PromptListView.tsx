@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import { useFrecencySorting } from "@raycast/utils";
 import { useMemo, useState } from "react";
+import { getPromptFields } from "../application/render-prompt";
 import {
   PromptSearchCriteria,
   searchCatalogPrompts,
@@ -18,6 +19,7 @@ import { Catalog, Prompt, TagId } from "../domain/catalog";
 import { partitionPromptsByFavorites } from "../domain/favorites";
 import { CatalogFilterDropdown } from "./CatalogFilterDropdown";
 import { PromptDetail } from "./PromptDetail";
+import { PromptFieldForm } from "./PromptFieldForm";
 
 interface PromptListViewProps {
   readonly catalog: Catalog | null;
@@ -121,6 +123,7 @@ export function PromptListView({
     const isFavorite = favoriteSet.has(prompt.id);
     const categoryLabel =
       categoryLabels.get(prompt.category) ?? prompt.category;
+    const fields = getPromptFields(prompt);
 
     return (
       <List.Item
@@ -141,20 +144,38 @@ export function PromptListView({
         }
         actions={
           <ActionPanel>
-            <Action.Paste
-              title="Coller le prompt"
-              content={prompt.content}
-              onPaste={() => {
-                void visitItem(prompt);
-              }}
-            />
-            <Action.CopyToClipboard
-              title="Copier le prompt"
-              content={prompt.content}
-              onCopy={() => {
-                void visitItem(prompt);
-              }}
-            />
+            {fields.length > 0 ? (
+              <Action.Push
+                title="Remplir les champs"
+                icon={Icon.TextInput}
+                target={
+                  <PromptFieldForm
+                    prompt={prompt}
+                    fields={fields}
+                    onSubmitPrompt={async () => {
+                      await visitItem(prompt);
+                    }}
+                  />
+                }
+              />
+            ) : (
+              <>
+                <Action.Paste
+                  title="Coller le prompt"
+                  content={prompt.content}
+                  onPaste={() => {
+                    void visitItem(prompt);
+                  }}
+                />
+                <Action.CopyToClipboard
+                  title="Copier le prompt"
+                  content={prompt.content}
+                  onCopy={() => {
+                    void visitItem(prompt);
+                  }}
+                />
+              </>
+            )}
             <ActionPanel.Section>
               <Action
                 title={
