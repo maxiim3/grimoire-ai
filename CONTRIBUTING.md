@@ -30,48 +30,25 @@ contextTags:
   - "spec"
   - "clarification"
 ---
+
 Analyse {{sujet}} sans modifier aucun fichier et liste les points d'attention.
 ```
 
 ### Champs du frontmatter YAML
 
-| Champ | Requis | Règles |
-| --- | --- | --- |
-| `title` | Oui | Titre court et explicite en français. |
-| `category` | Oui | Un `id` de **Category** (phase SDLC) présent dans `assets/prompts/config.json`. |
-| `usageNote` | Oui | Une ligne claire indiquant quand utiliser ce **Prompt**. |
-| `tags` | Non | Liste YAML d'`id` de **Tags** issus de l'ensemble fermé défini dans `assets/prompts/config.json`. |
+| Champ         | Requis              | Règles                                                                                                        |
+| ------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `title`       | Oui                 | Titre court et explicite en français.                                                                         |
+| `category`    | Oui                 | Un `id` de **Category** (phase SDLC) présent dans `assets/prompts/config.json`.                               |
+| `usageNote`   | Oui                 | Une ligne claire indiquant quand utiliser ce **Prompt**.                                                      |
+| `tags`        | Non                 | Liste YAML d'`id` de **Tags** issus de l'ensemble fermé défini dans `assets/prompts/config.json`.             |
 | `contextTags` | Recommandé (min. 3) | Liste YAML ouverte de **Context tags** (mots-clés métier/synonymes FR/EN) alimentant la recherche sémantique. |
 
 Le corps du fichier Markdown (après `---`) ne peut pas être vide.
 
-### Categories autorisées (11 phases SDLC)
+### Categories et Tags autorisés
 
-Définies dans `assets/prompts/config.json` :
-
-| `id` | Libellé |
-| --- | --- |
-| `decouverte` | Découverte |
-| `cadrage` | Cadrage |
-| `planification` | Plan & Archi |
-| `lecture` | Lecture |
-| `implementation` | Implémentation |
-| `refactoring` | Refacto |
-| `tests` | Tests & QA |
-| `debug` | Debug & Perf |
-| `relecture` | Review & PR |
-| `contexte` | Session & Contexte |
-| `automatisation` | CI & Agent Ops |
-
-### Tags autorisés (ensemble fermé)
-
-Définis dans `assets/prompts/config.json` :
-
-| `id` | Libellé | Usage |
-| --- | --- | --- |
-| `essentiel` | Essentiel | Habitude clé / **Prompt** de référence |
-| `sans-modif` | Sans modif | L'agent ne doit modifier aucun fichier |
-| `session-neuve` | Session neuve | Pensé pour démarrer une session vierge |
+La liste canonique des **Categories** (phases SDLC ordonnées) et des **Tags** (ensemble fermé) est définie dans une seule source de vérité : [`assets/prompts/config.json`](assets/prompts/config.json). Consultez-le directement avant de créer ou modifier un **Prompt**.
 
 ## Syntaxe des Fields nommés (`{{name}}`)
 
@@ -80,7 +57,7 @@ Si un **Prompt** nécessite des informations fournies par l'utilisateur avant co
 - Le nom `name` doit respecter le motif `[a-z][a-z0-9_-]*` (lettre minuscule ASCII suivie de lettres minuscules, chiffres, `_` ou `-`, ex. `{{sujet}}`, `{{nom_fichier}}`, `{{stack-trace}}`).
 - Tous les **Fields** d'un **Prompt** sont obligatoires dans le formulaire Raycast.
 - Si le même `{{name}}` apparaît plusieurs fois dans le texte, il n'est demandé qu'une seule fois (dans l'ordre de première apparition) et toutes ses occurrences sont remplacées.
-- Les séquences `{{...}}` placées dans du code en ligne (`` `{{exemple}}` ``) ou des blocs de code clôturés (`` ``` `` / `~~~`) sont ignorées par le moteur de rendu.
+- Les séquences `{{...}}` placées dans du code en ligne (`` `{{exemple}}` ``) ou des blocs de code clôturés (` ``` ` / `~~~`) sont ignorées par le moteur de rendu.
 - N'utilisez jamais `{cursor}` (non expansé par Raycast dans les extensions).
 
 ## Validation locale
