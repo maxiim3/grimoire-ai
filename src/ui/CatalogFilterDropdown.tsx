@@ -1,10 +1,16 @@
 import { List } from "@raycast/api";
 import { CatalogConfig } from "../domain/catalog";
+import {
+  ALL_CATALOG_FILTER,
+  CatalogFilter,
+  decodeCatalogFilter,
+  encodeCatalogFilter,
+} from "./catalog-filter";
 
 interface CatalogFilterDropdownProps {
   readonly config: CatalogConfig | null;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
+  readonly value: CatalogFilter;
+  readonly onChange: (filter: CatalogFilter) => void;
 }
 
 export function CatalogFilterDropdown({
@@ -15,10 +21,13 @@ export function CatalogFilterDropdown({
   return (
     <List.Dropdown
       tooltip="Filtrer par catégorie ou tag"
-      value={value}
-      onChange={onChange}
+      value={encodeCatalogFilter(value)}
+      onChange={(rawValue) => onChange(decodeCatalogFilter(rawValue))}
     >
-      <List.Dropdown.Item title="Tous" value="all" />
+      <List.Dropdown.Item
+        title="Tous"
+        value={encodeCatalogFilter(ALL_CATALOG_FILTER)}
+      />
       {config ? (
         <>
           <List.Dropdown.Section title="Catégories">
@@ -26,7 +35,10 @@ export function CatalogFilterDropdown({
               <List.Dropdown.Item
                 key={category.id}
                 title={category.label}
-                value={`category:${category.id}`}
+                value={encodeCatalogFilter({
+                  kind: "category",
+                  categoryId: category.id,
+                })}
               />
             ))}
           </List.Dropdown.Section>
@@ -35,7 +47,7 @@ export function CatalogFilterDropdown({
               <List.Dropdown.Item
                 key={tag.id}
                 title={tag.label}
-                value={`tag:${tag.id}`}
+                value={encodeCatalogFilter({ kind: "tag", tagId: tag.id })}
               />
             ))}
           </List.Dropdown.Section>

@@ -1,7 +1,6 @@
 import {
   Action,
   ActionPanel,
-  Clipboard,
   Detail,
   environment,
   Icon,
@@ -53,7 +52,6 @@ export default function ExportRaycastSnippetsCommand() {
       await mkdir(downloadsDir, { recursive: true });
       const outputPath = path.join(downloadsDir, EXPORT_FILENAME);
       await writeFile(outputPath, result.json, "utf8");
-      await Clipboard.copy(result.json);
 
       setExportState({ result, outputPath });
       await showToast({
@@ -86,7 +84,7 @@ export default function ExportRaycastSnippetsCommand() {
         actions={
           <ActionPanel>
             <Action
-              title="Réessayer L'export"
+              title="Réessayer l'export"
               icon={Icon.ArrowClockwise}
               onAction={runExport}
             />
@@ -114,7 +112,6 @@ export default function ExportRaycastSnippetsCommand() {
     `**${result.snippets.length} Prompts** ont été exportés (dont **${result.convertedFieldsCount} Fields** \`{{name}}\` convertis en \`{argument name="name"}\`).`,
     "",
     `- **Fichier enregistré** : \`${displayPath}\``,
-    "- **Presse-papier** : le JSON complet a également été copié.",
     "",
     "## Comment importer dans Raycast",
     "",
@@ -139,21 +136,20 @@ export default function ExportRaycastSnippetsCommand() {
           />
           <Detail.Metadata.Separator />
           <Detail.Metadata.Label title="Fichier" text={displayPath} />
-          <Detail.Metadata.Label title="Presse-papier" text="JSON copié" />
         </Detail.Metadata>
       }
       actions={
         <ActionPanel>
           <Action.ShowInFinder
-            title="Révéler Le Fichier Dans Le Finder"
+            title="Révéler le fichier dans le Finder"
             path={outputPath}
           />
           <Action.CopyToClipboard
-            title="Copier Le JSON"
+            title="Copier le JSON"
             content={result.json}
           />
           <Action
-            title="Réexporter Le Fichier"
+            title="Réexporter le fichier"
             icon={Icon.ArrowClockwise}
             onAction={runExport}
           />

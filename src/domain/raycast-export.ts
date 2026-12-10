@@ -1,5 +1,5 @@
 import { Catalog, Prompt } from "./catalog";
-import { findFieldOccurrences } from "./fields";
+import { replaceFieldOccurrences } from "./fields";
 
 export interface RaycastSnippet {
   readonly name: string;
@@ -15,24 +15,13 @@ export interface ConvertedSnippetText {
 export function convertFieldsToRaycastArguments(
   content: string,
 ): ConvertedSnippetText {
-  const occurrences = findFieldOccurrences(content);
-  if (occurrences.length === 0) {
-    return { text: content, convertedFieldsCount: 0 };
-  }
-
-  let converted = "";
-  let lastIndex = 0;
-
-  for (const occurrence of occurrences) {
-    converted += content.slice(lastIndex, occurrence.start);
-    converted += `{argument name="${occurrence.name}"}`;
-    lastIndex = occurrence.end;
-  }
-
-  converted += content.slice(lastIndex);
+  const { content: text, replacedCount } = replaceFieldOccurrences(
+    content,
+    (occurrence) => `{argument name="${occurrence.name}"}`,
+  );
   return {
-    text: converted,
-    convertedFieldsCount: occurrences.length,
+    text,
+    convertedFieldsCount: replacedCount,
   };
 }
 

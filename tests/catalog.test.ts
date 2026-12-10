@@ -1,6 +1,3 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadCatalog } from "../src/application/load-catalog";
 import {
@@ -13,8 +10,12 @@ import {
   partitionPromptsByFavorites,
   toggleFavoriteId,
 } from "../src/domain/favorites";
-import { MissingPromptFieldsError } from "../src/domain/fields";
+import {
+  findMalformedFieldTokens,
+  MissingPromptFieldsError,
+} from "../src/domain/fields";
 import { FilesystemCatalogSource } from "../src/infrastructure/filesystem-catalog-source";
+import { createTempCatalogFactory } from "./helpers/temp-catalog";
 
 const VALID_CONFIG = {
   categories: [
@@ -28,33 +29,10 @@ const VALID_CONFIG = {
   ],
 };
 
-const tempDirs: string[] = [];
+const { createTempCatalogDir, cleanup } =
+  createTempCatalogFactory("grimoire-catalog-");
 
-async function createTempCatalogDir(
-  config: unknown,
-  files: Record<string, string>,
-): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), "grimoire-catalog-"));
-  tempDirs.push(dir);
-
-  if (config !== undefined) {
-    const configContent =
-      typeof config === "string" ? config : JSON.stringify(config, null, 2);
-    await writeFile(path.join(dir, "config.json"), configContent, "utf8");
-  }
-
-  for (const [filename, content] of Object.entries(files)) {
-    await writeFile(path.join(dir, filename), content, "utf8");
-  }
-
-  return dir;
-}
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
-  );
-});
+afterEach(cleanup);
 
 describe("Catalog loading", () => {
   it("loads valid prompts and config, derives stable id from filename slug, and ignores underscore-prefixed templates", async () => {
@@ -274,6 +252,12 @@ Signale les régressions et cas limites.
       searchCatalogPrompts(catalog, "sans-modif").map((p) => p.id),
     ).toEqual(["diagnostic-bug"]);
     expect(
+      searchCatalogPrompts(catalog, "sans modif").map((p) => p.id),
+    ).toEqual(["diagnostic-bug"]);
+    expect(
+      searchCatalogPrompts(catalog, "session neuve").map((p) => p.id),
+    ).toEqual(["revue-code"]);
+    expect(
       searchCatalogPrompts(catalog, "introuvable").map((p) => p.id),
     ).toEqual([]);
   });
@@ -328,13 +312,19 @@ Signale les régressions et cas limites.
       searchCatalogPrompts(catalog, { tagId: "essentiel" }).map((p) => p.id),
     ).toEqual(["diagnostic-bug", "revue-code"]);
 
-    // Category + text search matching a Tag (Category x Tag crossing)
+    // Category + text search matching a Tag (Category x Tag crossing, by id and by label)
     expect(
       searchCatalogPrompts(catalog, {
         categoryId: "investigation",
         query: "sans-modif",
       }).map((p) => p.id),
     ).toEqual(["diagnostic-bug"]);
+    expect(
+      searchCatalogPrompts(catalog, {
+        categoryId: "relecture",
+        query: "sans modif",
+      }).map((p) => p.id),
+    ).toEqual(["revue-code"]);
 
     // Tag + text search matching Keyword/title
     expect(
@@ -580,6 +570,35 @@ Analyse {{fichier}}, reproduis {{erreur}} et vérifie {{contexte}} dans {{fichie
         contexte: "   ",
       }),
     ).toThrow(MissingPromptFieldsError);
+  });
+
+  it("detects malformed {{...}} tokens outside code blocks while allowing {{...}} examples inside code blocks", () => {
+    const content = [
+      "Analyse {{fichier_valide}} en ignorant `{{Bad Inline}}` et ``{{123}}``.",
+      "",
+      "```yaml",
+      'example: "{{bad}}"',
+      'other: "{{Bad Name}}"',
+      "```",
+      "",
+      "~~~ts",
+      'const tpl = "{{Also Bad}}";',
+      "~~~",
+      "",
+      "Mais attrape {{Bad Name}} et {{}} hors blocs de code.",
+    ].join("\n");
+
+    expect(findMalformedFieldTokens(content)).toEqual(["{{Bad Name}}", "{{}}"]);
+
+    const cleanWithCodeExamples = [
+      "Utilise {{cible}} avec un exemple `{{Bad Inline}}` :",
+      "",
+      "```mustache",
+      "{{Bad Block}}",
+      "```",
+    ].join("\n");
+
+    expect(findMalformedFieldTokens(cleanWithCodeExamples)).toEqual([]);
   });
 });
 

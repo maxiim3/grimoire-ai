@@ -6,6 +6,10 @@ export interface PromptSearchCriteria {
   readonly tagId?: TagId;
 }
 
+export interface PromptSearchOptions {
+  readonly tagLabels?: ReadonlyMap<TagId, string>;
+}
+
 function normalizeForSearch(value: string): string {
   return value
     .normalize("NFD")
@@ -16,6 +20,7 @@ function normalizeForSearch(value: string): string {
 export function searchPrompts(
   prompts: readonly Prompt[],
   queryOrCriteria: string | PromptSearchCriteria,
+  options?: PromptSearchOptions,
 ): readonly Prompt[] {
   const criteria: PromptSearchCriteria =
     typeof queryOrCriteria === "string"
@@ -24,6 +29,7 @@ export function searchPrompts(
 
   const normalizedQuery = normalizeForSearch((criteria.query ?? "").trim());
   const { categoryId, tagId } = criteria;
+  const tagLabels = options?.tagLabels;
 
   if (normalizedQuery.length === 0 && !categoryId && !tagId) {
     return prompts;
@@ -42,12 +48,19 @@ export function searchPrompts(
       return true;
     }
 
+    const resolvedTagLabels = tagLabels
+      ? prompt.tags
+          .map((tag) => tagLabels.get(tag))
+          .filter((label): label is string => label !== undefined)
+      : [];
+
     const searchableFields = [
       prompt.title,
       prompt.keyword,
       prompt.usageNote,
       prompt.content,
       ...prompt.tags,
+      ...resolvedTagLabels,
     ];
 
     return searchableFields.some((field) =>

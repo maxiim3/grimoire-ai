@@ -20,6 +20,7 @@ export class MissingPromptFieldsError extends Error {
 }
 
 const STICKY_FIELD_PATTERN = /\{\{([a-z][a-z0-9_-]*)\}\}/y;
+const STICKY_DOUBLE_BRACE_TOKEN_PATTERN = /\{\{[^}]*\}\}/y;
 
 function findLineEnd(content: string, from: number): number {
   const newlineIndex = content.indexOf("\n", from);
@@ -132,10 +133,10 @@ function findInlineCodeSpanEnd(
   return -1;
 }
 
-export function findFieldOccurrences(
+function scanDoubleBracesOutsideCodeBlocks(
   content: string,
-): readonly FieldOccurrence[] {
-  const occurrences: FieldOccurrence[] = [];
+  visitDoubleBrace: (cursor: number) => number,
+): void {
   let cursor = 0;
   let atLineStart = true;
 
@@ -162,15 +163,9 @@ export function findFieldOccurrences(
     }
 
     if (content[cursor] === "{" && content[cursor + 1] === "{") {
-      STICKY_FIELD_PATTERN.lastIndex = cursor;
-      const match = STICKY_FIELD_PATTERN.exec(content);
-      if (match && match[1]) {
-        occurrences.push({
-          name: match[1],
-          start: cursor,
-          end: cursor + match[0].length,
-        });
-        cursor += match[0].length;
+      const consumedLength = visitDoubleBrace(cursor);
+      if (consumedLength > 0) {
+        cursor += consumedLength;
         atLineStart = false;
         continue;
       }
@@ -179,8 +174,81 @@ export function findFieldOccurrences(
     atLineStart = content[cursor] === "\n";
     cursor++;
   }
+}
+
+export function findFieldOccurrences(
+  content: string,
+): readonly FieldOccurrence[] {
+  const occurrences: FieldOccurrence[] = [];
+
+  scanDoubleBracesOutsideCodeBlocks(content, (cursor) => {
+    STICKY_FIELD_PATTERN.lastIndex = cursor;
+    const match = STICKY_FIELD_PATTERN.exec(content);
+    if (match && match[1]) {
+      occurrences.push({
+        name: match[1],
+        start: cursor,
+        end: cursor + match[0].length,
+      });
+      return match[0].length;
+    }
+    return 0;
+  });
 
   return occurrences;
+}
+
+export function findMalformedFieldTokens(content: string): readonly string[] {
+  const malformed: string[] = [];
+
+  scanDoubleBracesOutsideCodeBlocks(content, (cursor) => {
+    STICKY_FIELD_PATTERN.lastIndex = cursor;
+    const validMatch = STICKY_FIELD_PATTERN.exec(content);
+    if (validMatch) {
+      return validMatch[0].length;
+    }
+
+    STICKY_DOUBLE_BRACE_TOKEN_PATTERN.lastIndex = cursor;
+    const rawMatch = STICKY_DOUBLE_BRACE_TOKEN_PATTERN.exec(content);
+    if (rawMatch) {
+      malformed.push(rawMatch[0]);
+      return rawMatch[0].length;
+    }
+
+    return 0;
+  });
+
+  return malformed;
+}
+
+export interface ReplacedFieldOccurrences {
+  readonly content: string;
+  readonly replacedCount: number;
+}
+
+export function replaceFieldOccurrences(
+  content: string,
+  replacer: (occurrence: FieldOccurrence) => string,
+  occurrences: readonly FieldOccurrence[] = findFieldOccurrences(content),
+): ReplacedFieldOccurrences {
+  if (occurrences.length === 0) {
+    return { content, replacedCount: 0 };
+  }
+
+  let rendered = "";
+  let lastIndex = 0;
+
+  for (const occurrence of occurrences) {
+    rendered += content.slice(lastIndex, occurrence.start);
+    rendered += replacer(occurrence);
+    lastIndex = occurrence.end;
+  }
+
+  rendered += content.slice(lastIndex);
+  return {
+    content: rendered,
+    replacedCount: occurrences.length,
+  };
 }
 
 export function extractPromptFields(content: string): readonly string[] {
@@ -227,15 +295,9 @@ export function renderPromptContent(
     throw new MissingPromptFieldsError(missingFields);
   }
 
-  let rendered = "";
-  let lastIndex = 0;
-
-  for (const occurrence of occurrences) {
-    rendered += content.slice(lastIndex, occurrence.start);
-    rendered += values[occurrence.name];
-    lastIndex = occurrence.end;
-  }
-
-  rendered += content.slice(lastIndex);
-  return rendered;
+  return replaceFieldOccurrences(
+    content,
+    (occurrence) => values[occurrence.name] ?? "",
+    occurrences,
+  ).content;
 }
