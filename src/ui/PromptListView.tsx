@@ -11,12 +11,14 @@ import {
 import { useFrecencySorting } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { getPromptFields } from "../application/render-prompt";
-import {
-  PromptSearchCriteria,
-  searchCatalogPrompts,
-} from "../application/search-prompts";
+import { searchPrompts } from "../application/search-prompts";
 import { Catalog, Prompt, TagId } from "../domain/catalog";
 import { partitionPromptsByFavorites } from "../domain/favorites";
+import {
+  ALL_CATALOG_FILTER,
+  CatalogFilter,
+  toPromptSearchCriteria,
+} from "./catalog-filter";
 import { CatalogFilterDropdown } from "./CatalogFilterDropdown";
 import { PromptDetail } from "./PromptDetail";
 import { PromptFieldForm } from "./PromptFieldForm";
@@ -29,25 +31,6 @@ interface PromptListViewProps {
   readonly onToggleFavorite: (promptId: string) => Promise<void>;
 }
 
-function buildSearchCriteria(
-  searchText: string,
-  dropdownValue: string,
-): PromptSearchCriteria {
-  if (dropdownValue.startsWith("category:")) {
-    return {
-      query: searchText,
-      categoryId: dropdownValue.slice("category:".length),
-    };
-  }
-  if (dropdownValue.startsWith("tag:")) {
-    return {
-      query: searchText,
-      tagId: dropdownValue.slice("tag:".length),
-    };
-  }
-  return { query: searchText };
-}
-
 export function PromptListView({
   catalog,
   isLoading,
@@ -56,7 +39,7 @@ export function PromptListView({
   onToggleFavorite,
 }: PromptListViewProps) {
   const [searchText, setSearchText] = useState("");
-  const [filterValue, setFilterValue] = useState("all");
+  const [filter, setFilter] = useState<CatalogFilter>(ALL_CATALOG_FILTER);
 
   const categoryLabels = useMemo(() => {
     const map = new Map<string, string>();
@@ -96,12 +79,9 @@ export function PromptListView({
     if (!catalog) {
       return [];
     }
-    const criteria = buildSearchCriteria(searchText, filterValue);
-    return searchCatalogPrompts(
-      { config: catalog.config, prompts: sortedPrompts },
-      criteria,
-    );
-  }, [catalog, sortedPrompts, searchText, filterValue]);
+    const criteria = toPromptSearchCriteria(searchText, filter);
+    return searchPrompts(sortedPrompts, criteria, { tagLabels });
+  }, [catalog, sortedPrompts, searchText, filter, tagLabels]);
 
   const { favorites, others } = useMemo(
     () => partitionPromptsByFavorites(filteredPrompts, favoriteIds),
@@ -213,8 +193,8 @@ export function PromptListView({
       searchBarAccessory={
         <CatalogFilterDropdown
           config={catalog?.config ?? null}
-          value={filterValue}
-          onChange={setFilterValue}
+          value={filter}
+          onChange={setFilter}
         />
       }
       throttle

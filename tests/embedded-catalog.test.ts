@@ -2,7 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadCatalog } from "../src/application/load-catalog";
 import { getPromptFields } from "../src/application/render-prompt";
-import { findFieldOccurrences } from "../src/domain/fields";
+import { findMalformedFieldTokens } from "../src/domain/fields";
 import { FilesystemCatalogSource } from "../src/infrastructure/filesystem-catalog-source";
 
 const EMBEDDED_PROMPTS_DIR = path.resolve(process.cwd(), "assets/prompts");
@@ -70,10 +70,8 @@ describe("Embedded repository catalog (50 initial Prompts)", () => {
       expect(prompt.usageNote).not.toMatch(RESIDUAL_HTML_ENTITY_PATTERN);
       expect(prompt.content).not.toMatch(RESIDUAL_HTML_ENTITY_PATTERN);
 
-      // Every {{...}} token in prompt content must be a valid extracted Field (no false positives or malformed tokens)
-      const rawDoubleBraceTokens = prompt.content.match(/\{\{[^}]*\}\}/g) ?? [];
-      const validOccurrences = findFieldOccurrences(prompt.content);
-      expect(validOccurrences).toHaveLength(rawDoubleBraceTokens.length);
+      // Every {{...}} token outside Markdown code blocks must be a valid Field (no malformed tokens)
+      expect(findMalformedFieldTokens(prompt.content)).toEqual([]);
 
       const fields = getPromptFields(prompt);
       for (const field of fields) {

@@ -1,11 +1,10 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { exportRaycastSnippets } from "../src/application/export-raycast-snippets";
 import { loadCatalog } from "../src/application/load-catalog";
 import { findFieldOccurrences } from "../src/domain/fields";
 import { FilesystemCatalogSource } from "../src/infrastructure/filesystem-catalog-source";
+import { createTempCatalogFactory } from "./helpers/temp-catalog";
 
 const VALID_CONFIG = {
   categories: [
@@ -19,30 +18,10 @@ const VALID_CONFIG = {
   ],
 };
 
-const tempDirs: string[] = [];
+const { createTempCatalogDir, cleanup } =
+  createTempCatalogFactory("grimoire-export-");
 
-async function createTempCatalogDir(
-  config: unknown,
-  files: Record<string, string>,
-): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), "grimoire-export-"));
-  tempDirs.push(dir);
-  await writeFile(
-    path.join(dir, "config.json"),
-    JSON.stringify(config, null, 2),
-    "utf8",
-  );
-  for (const [filename, content] of Object.entries(files)) {
-    await writeFile(path.join(dir, filename), content, "utf8");
-  }
-  return dir;
-}
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })),
-  );
-});
+afterEach(cleanup);
 
 describe("Export Raycast Snippets JSON", () => {
   it("exports prompts as Raycast-compatible snippets ordered by Category order with {name, text, keyword}", async () => {
