@@ -19,6 +19,12 @@
       "title": "Catalogue Grimoire",
       "description": "Rechercher et coller un prompt du Grimoire",
       "mode": "view"
+    },
+    {
+      "name": "export-raycast-snippets",
+      "title": "Exporter Snippets Raycast",
+      "description": "Exporter le catalogue Grimoire au format JSON pour les Snippets natifs Raycast",
+      "mode": "view"
     }
   ],
   "dependencies": {

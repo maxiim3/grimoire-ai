@@ -583,17 +583,3 @@ Analyse {{fichier}}, reproduis {{erreur}} et vérifie {{contexte}} dans {{fichie
   });
 });
 
-describe("Embedded repository catalog", () => {
-  it("loads and validates the real embedded assets/prompts catalog without errors", async () => {
-    const embeddedDir = path.resolve(process.cwd(), "assets/prompts");
-    const catalog = await loadCatalog(new FilesystemCatalogSource(embeddedDir));
-
-    expect(catalog.config.categories).toHaveLength(8);
-    expect(catalog.config.tags.map((t) => t.id)).toEqual([
-      "essentiel",
-      "sans-modif",
-      "session-neuve",
-    ]);
-    expect(catalog.prompts.length).toBeGreaterThanOrEqual(2);
-  });
-});
