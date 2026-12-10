@@ -1,0 +1,58 @@
+{
+  "categories": [
+    {
+      "id": "lecture",
+      "label": "Lire et valider",
+      "order": 1
+    },
+    {
+      "id": "cadrage",
+      "label": "Comprendre et cadrer",
+      "order": 2
+    },
+    {
+      "id": "planification",
+      "label": "Planifier et décider",
+      "order": 3
+    },
+    {
+      "id": "investigation",
+      "label": "Investiguer",
+      "order": 4
+    },
+    {
+      "id": "construction",
+      "label": "Construire",
+      "order": 5
+    },
+    {
+      "id": "relecture",
+      "label": "Relire",
+      "order": 6
+    },
+    {
+      "id": "contexte",
+      "label": "Garder le fil",
+      "order": 7
+    },
+    {
+      "id": "automatisation",
+      "label": "Automatiser",
+      "order": 8
+    }
+  ],
+  "tags": [
+    {
+      "id": "essentiel",
+      "label": "Essentiel"
+    },
+    {
+      "id": "sans-modif",
+      "label": "Sans modif"
+    },
+    {
+      "id": "session-neuve",
+      "label": "Session neuve"
+    }
+  ]
+}
