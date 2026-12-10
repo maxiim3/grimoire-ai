@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/maxiim3/grimoire-ai/compare/grimoire-v0.1.1...grimoire-v0.1.2) (2026-12-10)
+
+
+### Fonctionnalités
+
+* **ui:** group prompts by SDLC phase and remove cramped list pills ([2f67f1c](https://github.com/maxiim3/grimoire-ai/commit/2f67f1c466d9370c07a24245e0bd3c522ed27630))
+* **ui:** group prompts by SDLC phase and remove cramped list pills ([4d26098](https://github.com/maxiim3/grimoire-ai/commit/4d26098b14f74fc4dea24570543e2415faffed3e))
+
 ## [0.1.1](https://github.com/maxiim3/grimoire-ai/compare/grimoire-v0.1.0...grimoire-v0.1.1) (2026-12-10)
 
 
