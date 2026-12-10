@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "grimoire",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "title": "Grimoire",
   "description": "Catalogue de prompts éprouvés pour agents IA",
   "icon": "extension-icon.png",
