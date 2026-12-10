@@ -1,3 +1,7 @@
+## Package manager
+
+Toujours utiliser **`pnpm`** (jamais `npm` ni `yarn`) pour installer les dépendances et lancer les scripts (`pnpm install`, `pnpm dev`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`).
+
 ## Agent skills
 
 ### Issue tracker

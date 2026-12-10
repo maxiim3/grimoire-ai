@@ -2,13 +2,13 @@
 
 Merci de contribuer à **Grimoire** ! Ce guide explique comment ajouter ou modifier un **Prompt**, valider localement vos changements et proposer une Pull Request propre.
 
-Avant de commencer, consultez [GLOSSARY.md](GLOSSARY.md) pour utiliser le vocabulaire canonique du projet (**Prompt**, **Category**, **Tag**, **Field**, **Keyword**, **Usage note**).
+Avant de commencer, consultez [GLOSSARY.md](GLOSSARY.md) pour utiliser le vocabulaire canonique du projet (**Prompt**, **Category**, **Tag**, **Context tag**, **Field**, **Usage note**).
 
 ## Structure du catalogue
 
 Le catalogue embarqué se trouve dans `assets/prompts/` (voir [ADR-0003](docs/adr/0003-stockage-markdown-et-config-json.md)) :
 
-- `assets/prompts/config.json` — source de vérité des **Categories** et **Tags** autorisés.
+- `assets/prompts/config.json` — source de vérité des **Categories** (phases SDLC) et **Tags** autorisés.
 - `assets/prompts/_template.md` — fichier modèle de **Prompt** (les fichiers préfixés par `_` sont ignorés par le chargeur).
 - `assets/prompts/<id>.md` — un fichier Markdown par **Prompt** ; le nom du fichier sans `.md` définit l'identifiant immuable du **Prompt** (en `kebab-case`, ex. `mon-prompt.md` -> `mon-prompt`).
 
@@ -19,13 +19,16 @@ Le catalogue embarqué se trouve dans `assets/prompts/` (voir [ADR-0003](docs/ad
 
 ```markdown
 ---
-keyword: "::exemple"
 title: "Titre court et explicite du prompt"
 category: "cadrage"
 usageNote: "Une ligne expliquant quand utiliser ce prompt."
 tags:
   - "essentiel"
   - "sans-modif"
+contextTags:
+  - "cadrage"
+  - "spec"
+  - "clarification"
 ---
 Analyse {{sujet}} sans modifier aucun fichier et liste les points d'attention.
 ```
@@ -34,28 +37,31 @@ Analyse {{sujet}} sans modifier aucun fichier et liste les points d'attention.
 
 | Champ | Requis | Règles |
 | --- | --- | --- |
-| `keyword` | Oui | Chaîne non vide, unique sur tout le catalogue (insensible à la casse), convention `::mot-cle`. |
 | `title` | Oui | Titre court et explicite en français. |
-| `category` | Oui | Un `id` de **Category** présent dans `assets/prompts/config.json`. |
+| `category` | Oui | Un `id` de **Category** (phase SDLC) présent dans `assets/prompts/config.json`. |
 | `usageNote` | Oui | Une ligne claire indiquant quand utiliser ce **Prompt**. |
 | `tags` | Non | Liste YAML d'`id` de **Tags** issus de l'ensemble fermé défini dans `assets/prompts/config.json`. |
+| `contextTags` | Recommandé (min. 3) | Liste YAML ouverte de **Context tags** (mots-clés métier/synonymes FR/EN) alimentant la recherche sémantique. |
 
 Le corps du fichier Markdown (après `---`) ne peut pas être vide.
 
-### Categories autorisées
+### Categories autorisées (11 phases SDLC)
 
 Définies dans `assets/prompts/config.json` :
 
 | `id` | Libellé |
 | --- | --- |
-| `lecture` | Lire et valider |
-| `cadrage` | Comprendre et cadrer |
-| `planification` | Planifier et décider |
-| `investigation` | Investiguer |
-| `construction` | Construire |
-| `relecture` | Relire |
-| `contexte` | Garder le fil |
-| `automatisation` | Automatiser |
+| `decouverte` | Découverte |
+| `cadrage` | Cadrage |
+| `planification` | Plan & Archi |
+| `lecture` | Lecture |
+| `implementation` | Implémentation |
+| `refactoring` | Refacto |
+| `tests` | Tests & QA |
+| `debug` | Debug & Perf |
+| `relecture` | Review & PR |
+| `contexte` | Session & Contexte |
+| `automatisation` | CI & Agent Ops |
 
 ### Tags autorisés (ensemble fermé)
 
@@ -79,16 +85,16 @@ Si un **Prompt** nécessite des informations fournies par l'utilisateur avant co
 
 ## Validation locale
 
-Avant de commiter ou d'ouvrir une Pull Request, exécutez toutes les vérifications (identiques à la CI GitHub Actions) :
+Avant de commiter ou d'ouvrir une Pull Request, exécutez toutes les vérifications avec **`pnpm`** (identiques à la CI GitHub Actions) :
 
 ```bash
-npm test
-npm run lint
-npm run typecheck
-npm run build
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm build
 ```
 
-La suite `npm test` (Vitest) valide automatiquement l'intégralité du catalogue embarqué (`assets/prompts/` + `config.json`) : frontmatter complet, unicité des **Keywords**, validité des **Categories** et **Tags**, non-vacuité des **Usage notes** et du contenu.
+La suite `pnpm test` (Vitest) valide automatiquement l'intégralité du catalogue embarqué (`assets/prompts/` + `config.json`) : frontmatter complet, validité des **Categories**, **Tags** et **Context tags**, non-vacuité des **Usage notes** et du contenu.
 
 ## Commits et releases
 
@@ -96,8 +102,8 @@ Ce dépôt utilise les [Conventional Commits](https://www.conventionalcommits.or
 
 Exemples de messages de commit :
 
-- `feat(prompts): ajouter le prompt ::mon-prompt`
-- `fix(prompts): corriger la usageNote de ::debug`
+- `feat(prompts): ajouter le prompt mon-prompt`
+- `fix(prompts): corriger la usageNote de debug-par-la-cause-racine`
 - `docs: clarifier la syntaxe des Fields dans CONTRIBUTING`
 - `chore: mettre à jour les dépendances`
 

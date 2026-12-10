@@ -11,6 +11,7 @@
     "Productivity"
   ],
   "license": "MIT",
+  "packageManager": "pnpm@12.16.1",
   "engines": {
     "node": ">=22.22.2"
   },
@@ -45,6 +46,7 @@
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
+    "export:snippets": "node scripts/run-export-snippets.mjs",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint && eslint .",
     "typecheck": "tsc --noEmit",

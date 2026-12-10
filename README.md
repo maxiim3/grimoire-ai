@@ -15,7 +15,7 @@ Extension Raycast open source (licence MIT) embarquant un catalogue versionné d
 ## Prérequis
 
 - macOS avec [Raycast](https://www.raycast.com/) installé
-- **Node.js `>= 22.22.2`** (requis par le CLI Raycast) et `npm`
+- **Node.js `>= 22.22.2`** (requis par le CLI Raycast) et **`pnpm`**
 - `git`
 
 Vérifier votre version de Node :
@@ -31,11 +31,11 @@ En v1, l'extension s'installe localement depuis ce dépôt GitHub (voir [ADR-000
 ```bash
 git clone https://github.com/maxiim3/grimoire-ai.git
 cd grimoire-ai
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
-Une fois l'extension compilée et chargée dans Raycast, vous pouvez arrêter `npm run dev` avec `Ctrl+C` : **Grimoire** reste installée et utilisable localement dans Raycast.
+Une fois l'extension compilée et chargée dans Raycast, vous pouvez arrêter `pnpm dev` avec `Ctrl+C` : **Grimoire** reste installée et utilisable localement dans Raycast.
 
 Deux commandes sont disponibles dans Raycast :
 
@@ -49,11 +49,11 @@ Pour récupérer les derniers **Prompts** et améliorations :
 ```bash
 cd grimoire-ai
 git pull
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
-Attendez que Raycast recharge l'extension, puis arrêtez `npm run dev` avec `Ctrl+C`.
+Attendez que Raycast recharge l'extension, puis arrêtez `pnpm dev` avec `Ctrl+C`.
 
 ## Installer avec un agent IA
 
@@ -61,21 +61,21 @@ Vous pouvez copier-coller le prompt suivant dans votre agent IA (Claude Code, Ge
 
 ```text
 Installe localement l'extension Raycast Grimoire sur ma machine :
-1. Vérifie que Node.js >= 22.22.2, npm, git et Raycast sont disponibles (signale-moi tout prérequis manquant avant de continuer).
+1. Vérifie que Node.js >= 22.22.2, pnpm, git et Raycast sont disponibles (signale-moi tout prérequis manquant avant de continuer).
 2. Clone le dépôt https://github.com/maxiim3/grimoire-ai.git dans mon dossier de projets (demande-moi le chemin si nécessaire).
-3. Exécute `npm install` dans le dépôt cloné.
-4. Lance `npm run dev` pour enregistrer l'extension dans Raycast et confirme-moi quand elle est prête afin que je puisse arrêter le serveur de dev.
+3. Exécute `pnpm install` dans le dépôt cloné.
+4. Lance `pnpm dev` pour enregistrer l'extension dans Raycast et confirme-moi quand elle est prête afin que je puisse arrêter le serveur de dev.
 ```
 
 ## Développement et scripts
 
 | Commande | Action |
 | --- | --- |
-| `npm run dev` | Lance l'extension en mode développement dans Raycast (`ray develop`) |
-| `npm test` | Exécute la suite Vitest (incluant la validation intégrale du catalogue embarqué) |
-| `npm run lint` | Exécute `ray lint` et `eslint .` |
-| `npm run typecheck` | Vérifie les types TypeScript strict (`tsc --noEmit`) |
-| `npm run build` | Compile l'extension Raycast dans `dist/` (`ray build -e dist`) |
+| `pnpm dev` | Lance l'extension en mode développement dans Raycast (`ray develop`) |
+| `pnpm test` | Exécute la suite Vitest (incluant la validation intégrale du catalogue embarqué) |
+| `pnpm lint` | Exécute `ray lint` et `eslint .` |
+| `pnpm typecheck` | Vérifie les types TypeScript strict (`tsc --noEmit`) |
+| `pnpm build` | Compile l'extension Raycast dans `dist/` (`ray build -e dist`) |
 
 ## Documentation et contribution
 
