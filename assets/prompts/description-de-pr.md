@@ -5,10 +5,18 @@ usageNote: "Quand le travail est prêt à être relu par l'équipe."
 tags: []
 contextTags:
   - "pull-request"
+  - "pr-description"
+  - "pr-body"
   - "git"
   - "communication"
   - "changelog"
   - "resume"
   - "review"
 ---
-Rédige la description de la PR à partir du diff : le pourquoi en 2 lignes, ce qui change côté utilisateur, ce qui change côté technique, comment tester (commandes exactes), les risques et ce qui est volontairement hors périmètre. Pas de liste de fichiers.
+
+Rédige une **description de PR** concise et scannable à partir du diff :
+
+- **Contexte & pourquoi** : problème résolu en 2 lignes.
+- **Ce qui change** : impact utilisateur puis choix techniques clés (sans lister les fichiers).
+- **Vérification** : commandes exactes lancées et résultat observé.
+- **Risques & hors périmètre** : points de vigilance et ce qui est volontairement exclu.
