@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeBaseUrl } from "../app/utils/base-url";
+import { normalizeBaseUrl as sharedNormalizeBaseUrl } from "../shared/base-url";
 
 describe("normalizeBaseUrl", () => {
   it("defaults to root slash when input is undefined, empty, or whitespace", () => {
@@ -23,5 +24,9 @@ describe("normalizeBaseUrl", () => {
     expect(normalizeBaseUrl("org/grimoire-ai/")).toBe("/org/grimoire-ai/");
     expect(normalizeBaseUrl("///grimoire-ai///")).toBe("/grimoire-ai/");
     expect(normalizeBaseUrl("/org//grimoire-ai///")).toBe("/org/grimoire-ai/");
+  });
+
+  it("re-exports the single source of truth from shared/base-url.ts", () => {
+    expect(normalizeBaseUrl).toBe(sharedNormalizeBaseUrl);
   });
 });

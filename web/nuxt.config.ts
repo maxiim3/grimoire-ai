@@ -1,24 +1,47 @@
-import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { normalizeBaseUrl } from "./app/utils/base-url";
-import { getPublishedPromptRoutes } from "./app/utils/catalog";
+import {
+  compileCatalogFromDir,
+  getPrerenderThreshold,
+  writeCatalogArtifacts,
+} from "./app/infrastructure/catalog-compiler";
+import { getPromptRoute } from "./app/utils/catalog";
+import { normalizeBaseUrl } from "./shared/base-url";
 
 const PROMPTS_SOURCE_DIR = fileURLToPath(
   new URL("../assets/prompts", import.meta.url),
 );
+const COMPILED_CATALOG_DIR = fileURLToPath(
+  new URL("./.nuxt/catalog-public", import.meta.url),
+);
 
-const promptRoutes = getPublishedPromptRoutes(readdirSync(PROMPTS_SOURCE_DIR));
+function buildCatalogArtifacts() {
+  const compiled = compileCatalogFromDir(PROMPTS_SOURCE_DIR);
+  writeCatalogArtifacts(COMPILED_CATALOG_DIR, compiled);
+  return compiled;
+}
+
+const initialCompiled = buildCatalogArtifacts();
+const prerenderThreshold = getPrerenderThreshold(
+  process.env.NUXT_PRERENDER_THRESHOLD,
+);
+const promptRoutes =
+  initialCompiled.manifest.promptCount <= prerenderThreshold
+    ? initialCompiled.index.prompts.map((prompt) => getPromptRoute(prompt.id))
+    : [];
 const baseURL = normalizeBaseUrl(process.env.NUXT_APP_BASE_URL);
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
-  modules: ["@nuxt/content"],
-  content: {
-    experimental: {
-      sqliteConnector: "native",
+  modules: [],
+  css: ["~/assets/css/main.css"],
+  runtimeConfig: {
+    catalogDir: COMPILED_CATALOG_DIR,
+  },
+  hooks: {
+    "build:before": () => {
+      buildCatalogArtifacts();
     },
   },
-  css: ["~/assets/css/main.css"],
   app: {
     baseURL,
     head: {
@@ -34,6 +57,12 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    publicAssets: [
+      {
+        dir: COMPILED_CATALOG_DIR,
+        baseURL: "/",
+      },
+    ],
     prerender: {
       crawlLinks: true,
       routes: ["/", "/404.html", ...promptRoutes],
