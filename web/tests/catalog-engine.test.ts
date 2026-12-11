@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CatalogEngine,
   createCatalogEngine,
@@ -18,7 +18,10 @@ import {
   createInMemoryArtifactStore,
   type InMemoryArtifactDataset,
 } from "../app/infrastructure/artifact-store";
-import { normalizeSearchText } from "../app/infrastructure/catalog-compiler";
+import {
+  normalizeSearchParts,
+  normalizeSearchText,
+} from "../app/domain/normalize";
 import { createInMemoryClipboardAdapter } from "../app/infrastructure/clipboard-adapter";
 
 const CATEGORIES: readonly CatalogCategoryRecord[] = [
@@ -75,7 +78,8 @@ function buildDataset(
       contextTags,
       fields,
       bucketId: seed.bucketId,
-      searchText: normalizeSearchText([
+      searchTitle: normalizeSearchText(seed.title),
+      searchText: normalizeSearchParts([
         seed.title,
         seed.usageNote,
         ...contextTags,
@@ -339,6 +343,22 @@ describe("CatalogEngine — search, scoring, filters, facets & pagination", () =
       "tranches-verticales",
       "debug-par-la-cause-racine",
     ]);
+  });
+
+  it("loads catalog state without calling String.prototype.normalize (NFD-free loadState)", async () => {
+    const store = createInMemoryArtifactStore(
+      buildDataset("nfd-free-v1", SAMPLE_SEEDS),
+    );
+    const engine = createCatalogEngine({ store });
+
+    const normalizeSpy = vi.spyOn(String.prototype, "normalize");
+    try {
+      const page = await engine.query();
+      expect(page.total).toBe(3);
+      expect(normalizeSpy).not.toHaveBeenCalled();
+    } finally {
+      normalizeSpy.mockRestore();
+    }
   });
 });
 

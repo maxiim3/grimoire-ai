@@ -23,6 +23,7 @@ const VALID_STATIC_CSP = [
 function createFixture(options?: {
   baseURL?: string;
   includeNojekyll?: boolean;
+  include200?: boolean;
   include404?: boolean;
   includeIndex?: boolean;
   includeManifest?: boolean;
@@ -39,6 +40,7 @@ function createFixture(options?: {
   leakTemplateInHtml?: boolean;
   leakTemplateInJson?: boolean;
   omitBaseUrlInDetail?: boolean;
+  omitBaseUrlIn200?: boolean;
   includeWasmFile?: boolean;
   includeSqliteFile?: boolean;
   externalCdnInHtml?: string;
@@ -83,6 +85,13 @@ function createFixture(options?: {
     writeFileSync(
       join(outputDir, "index.html"),
       `<!doctype html><html><head>${cspTag}${manifestLinkTag}<link rel="stylesheet" href="${prefix}_nuxt/entry.css">${cdnTag}</head><body><a href="${prefix}prompts/alpha">Alpha</a>${options?.leakTemplateInHtml ? "<span>_template</span>" : ""}</body></html>`,
+    );
+  }
+
+  if (options?.include200 !== false) {
+    writeFileSync(
+      join(outputDir, "200.html"),
+      `<!doctype html><html><head><script src="${options?.omitBaseUrlIn200 ? "/_nuxt/entry.js" : `${prefix}_nuxt/entry.js`}"></script></head><body>SPA fallback</body></html>`,
     );
   }
 
@@ -318,9 +327,10 @@ describe("verifyStaticOutput", () => {
     ).toBe(true);
   });
 
-  it("fails when index.html, 404.html, .nojekyll, or catalog-manifest.json is missing", () => {
+  it("fails when index.html, 200.html, 404.html, .nojekyll, or catalog-manifest.json is missing", () => {
     const { promptsDir, outputDir } = createFixture({
       includeIndex: false,
+      include200: false,
       include404: false,
       includeNojekyll: false,
       includeManifest: false,
@@ -334,6 +344,7 @@ describe("verifyStaticOutput", () => {
 
     expect(result.ok).toBe(false);
     expect(result.errors.some((e) => e.includes("index.html"))).toBe(true);
+    expect(result.errors.some((e) => e.includes("200.html"))).toBe(true);
     expect(result.errors.some((e) => e.includes("404.html"))).toBe(true);
     expect(result.errors.some((e) => e.includes(".nojekyll"))).toBe(true);
     expect(
@@ -475,6 +486,20 @@ describe("verifyStaticOutput", () => {
 
     expect(result.ok).toBe(false);
     expect(result.errors.some((e) => e.includes("/grimoire-ai/"))).toBe(true);
+
+    const missingIn200 = createFixture({
+      baseURL: "/grimoire-ai/",
+      omitBaseUrlIn200: true,
+    });
+    const missingIn200Result = verifyStaticOutput({
+      outputDir: missingIn200.outputDir,
+      promptsDir: missingIn200.promptsDir,
+      baseURL: "/grimoire-ai/",
+    });
+    expect(missingIn200Result.ok).toBe(false);
+    expect(
+      missingIn200Result.errors.some((e) => e.includes("200.html")),
+    ).toBe(true);
   });
 
   it("fails when manifest.webmanifest or sw.js is missing", () => {

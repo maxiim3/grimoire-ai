@@ -23,6 +23,10 @@ import {
   type PromptSummary,
 } from "../domain/catalog-schema";
 import {
+  normalizeSearchParts,
+  normalizeSearchText,
+} from "../domain/normalize";
+import {
   createPreviewText,
   extractPromptId,
   isPublishedPromptFile,
@@ -66,6 +70,7 @@ interface ParsedPromptEntry {
   readonly tagIdxs: readonly number[];
   readonly contextTags: readonly string[];
   readonly fields: readonly string[];
+  readonly searchTitle: string;
   readonly searchText: string;
   readonly rawContent: string;
   readonly previewText: string;
@@ -76,16 +81,13 @@ function shortHash(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex").slice(0, 12);
 }
 
-export function normalizeSearchText(parts: readonly string[]): string {
-  return parts
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .join(" ")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+export function fnv1a32(input: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 }
 
 function splitMarkdownFrontmatter(
@@ -175,7 +177,8 @@ export function compileCatalogFromDir(
 
     const fields = extractPromptFieldNames(rawContent);
     const { previewText, isTruncated } = createPreviewText(rawContent);
-    const searchText = normalizeSearchText([
+    const searchTitle = normalizeSearchText(frontmatter.title);
+    const searchText = normalizeSearchParts([
       frontmatter.title,
       frontmatter.usageNote,
       ...frontmatter.contextTags,
@@ -192,6 +195,7 @@ export function compileCatalogFromDir(
       tagIdxs,
       contextTags: frontmatter.contextTags,
       fields,
+      searchTitle,
       searchText,
       rawContent,
       previewText,
@@ -210,17 +214,19 @@ export function compileCatalogFromDir(
     return a.id.localeCompare(b.id, "en");
   });
 
-  const rawBuckets: PromptDocument[][] = [];
+  const bucketCount = Math.max(1, Math.ceil(entries.length / bucketSize));
+  const rawBucketsMap = new Map<number, PromptDocument[]>();
   const promptSummaries: PromptSummary[] = [];
 
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]!;
-    const bucketId = Math.floor(i / bucketSize);
-    if (!rawBuckets[bucketId]) {
-      rawBuckets[bucketId] = [];
+  for (const entry of entries) {
+    const bucketId = fnv1a32(entry.id) % bucketCount;
+    let bucketDocs = rawBucketsMap.get(bucketId);
+    if (!bucketDocs) {
+      bucketDocs = [];
+      rawBucketsMap.set(bucketId, bucketDocs);
     }
 
-    rawBuckets[bucketId]!.push({
+    bucketDocs.push({
       id: entry.id,
       rawContent: entry.rawContent,
       previewText: entry.previewText,
@@ -236,21 +242,26 @@ export function compileCatalogFromDir(
       contextTags: [...entry.contextTags],
       fields: [...entry.fields],
       bucketId,
+      searchTitle: entry.searchTitle,
       searchText: entry.searchText,
     });
   }
+
+  const sortedBucketEntries = [...rawBucketsMap.entries()].sort(
+    (a, b) => a[0] - b[0],
+  );
 
   const contentSeed = JSON.stringify({
     schemaVersion: CATALOG_SCHEMA_VERSION,
     categories,
     tags,
     prompts: promptSummaries,
-    buckets: rawBuckets,
+    buckets: sortedBucketEntries,
   });
   const buildId = shortHash(contentSeed);
 
-  const buckets: CompiledBucketArtifact[] = rawBuckets.map(
-    (documents, bucketId) => {
+  const buckets: CompiledBucketArtifact[] = sortedBucketEntries.map(
+    ([bucketId, documents]) => {
       const data = CatalogBucketSchema.parse({
         schemaVersion: CATALOG_SCHEMA_VERSION,
         buildId,

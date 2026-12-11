@@ -14,7 +14,10 @@ import {
   createInMemoryArtifactStore,
   type InMemoryArtifactDataset,
 } from "../app/infrastructure/artifact-store";
-import { normalizeSearchText } from "../app/infrastructure/catalog-compiler";
+import {
+  normalizeSearchParts,
+  normalizeSearchText,
+} from "../app/domain/normalize";
 
 const CATEGORIES: readonly CatalogCategoryRecord[] = [
   { id: "decouverte", label: "Découverte", order: 1 },
@@ -97,7 +100,8 @@ function createSyntheticDataset(count: number): InMemoryArtifactDataset {
       contextTags,
       fields,
       bucketId: Math.floor(i / bucketSize),
-      searchText: normalizeSearchText([
+      searchTitle: normalizeSearchText(title),
+      searchText: normalizeSearchParts([
         title,
         usageNote,
         ...contextTags,

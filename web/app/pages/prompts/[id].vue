@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { parseCatalogUrl } from "~/domain/url-codec";
-import { formatUnfilledFieldsNotice } from "~/utils/keyboard-nav";
+import { formatUnfilledFieldsNotice } from "~/utils/fields";
 
 const route = useRoute();
 const promptId = computed(() => {

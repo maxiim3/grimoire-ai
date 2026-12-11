@@ -20,6 +20,7 @@ import {
 import {
   compileCatalogFromDir,
   DEFAULT_BUCKET_SIZE,
+  fnv1a32,
   MAX_BUCKET_SIZE,
   MIN_BUCKET_SIZE,
   writeCatalogArtifacts,
@@ -137,8 +138,9 @@ Cartographie le dépôt {{repo}}.`,
     expect(bugSummary.bucketId).toBe(0);
     expect(bugSummary.fields).toEqual(["fichier"]);
     expect("rawContent" in bugSummary).toBe(false);
+    expect(bugSummary.searchTitle).toBe("diagnostiquer un bug");
     expect(bugSummary.searchText).toContain("diagnostiquer un bug");
-    expect(bugSummary.searchText).toContain("stack-trace");
+    expect(bugSummary.searchText).toContain("stack trace");
     expect(bugSummary.searchText).toContain("essentiel");
     expect(bugSummary.searchText).toContain("fichier");
     expect(bugSummary.searchText).not.toContain("only_in_raw_content_xyz");
@@ -182,7 +184,7 @@ Corps beta`,
     );
   });
 
-  it("partitions prompts deterministically into buckets within 50-100 default range and maps bucketId per summary", () => {
+  it("partitions prompts deterministically by fnv1a32(id) % bucketCount within 50-100 default range and avoids cascading bucket shifts", () => {
     expect(DEFAULT_BUCKET_SIZE).toBeGreaterThanOrEqual(MIN_BUCKET_SIZE);
     expect(DEFAULT_BUCKET_SIZE).toBeLessThanOrEqual(MAX_BUCKET_SIZE);
 
@@ -199,22 +201,61 @@ Contenu du prompt ${padded}.`;
 
     const promptsDir = createTempPromptsDir(files);
     const compiled = compileCatalogFromDir(promptsDir);
+    const expectedBucketCount = Math.max(
+      1,
+      Math.ceil(130 / DEFAULT_BUCKET_SIZE),
+    );
 
     expect(compiled.manifest.promptCount).toBe(130);
-    expect(compiled.manifest.bucketCount).toBe(2);
-    expect(compiled.buckets[0]?.data.documents).toHaveLength(
-      DEFAULT_BUCKET_SIZE,
+    expect(compiled.manifest.bucketCount).toBe(expectedBucketCount);
+
+    const totalBucketedDocs = compiled.buckets.reduce(
+      (sum, bucket) => sum + bucket.data.documents.length,
+      0,
     );
-    expect(compiled.buckets[1]?.data.documents).toHaveLength(
-      130 - DEFAULT_BUCKET_SIZE,
+    expect(totalBucketedDocs).toBe(130);
+
+    // Hash-based distribution spreads single-category prompts across buckets
+    for (const bucket of compiled.buckets) {
+      expect(bucket.data.documents.length).toBeGreaterThan(30);
+      expect(bucket.data.documents.length).toBeLessThan(100);
+    }
+
+    const bucketById = new Map(
+      compiled.buckets.map((bucket) => [bucket.bucketId, bucket]),
     );
+    const originalBucketAssignment = new Map<string, number>();
 
     for (const summary of compiled.index.prompts) {
-      const bucket = compiled.buckets[summary.bucketId];
+      const expectedBucketId = fnv1a32(summary.id) % expectedBucketCount;
+      expect(summary.bucketId).toBe(expectedBucketId);
+      originalBucketAssignment.set(summary.id, summary.bucketId);
+
+      const bucket = bucketById.get(summary.bucketId);
       expect(bucket).toBeDefined();
       expect(bucket!.data.documents.some((doc) => doc.id === summary.id)).toBe(
         true,
       );
+    }
+
+    // Adding a prompt that keeps bucketCount unchanged does not shift any existing prompt's bucketId
+    writeFileSync(
+      join(promptsDir, "aaa-nouveau-prompt.md"),
+      `---
+title: "AAA Nouveau"
+category: "decouverte"
+usageNote: "Inséré en tête de tri"
+---
+Contenu inséré.`,
+      "utf8",
+    );
+    const afterInsert = compileCatalogFromDir(promptsDir);
+    expect(afterInsert.manifest.bucketCount).toBe(expectedBucketCount);
+    for (const summary of afterInsert.index.prompts) {
+      const prevBucket = originalBucketAssignment.get(summary.id);
+      if (prevBucket !== undefined) {
+        expect(summary.bucketId).toBe(prevBucket);
+      }
     }
   });
 
@@ -280,6 +321,7 @@ usageNote: "Test"
         contextTags: [],
         fields: [],
         bucketId: 0,
+        searchTitle: "alpha",
         searchText: "alpha note",
         rawContent: "forbidden",
       }),

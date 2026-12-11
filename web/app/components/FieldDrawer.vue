@@ -5,7 +5,7 @@ import type {
   PromptSummaryView,
 } from "~/application/catalog-engine";
 import { getPromptRoute } from "~/utils/catalog";
-import { formatUnfilledFieldsNotice } from "~/utils/keyboard-nav";
+import { formatUnfilledFieldsNotice } from "~/utils/fields";
 
 const props = defineProps<{
   prompt: PromptSummaryView | null;

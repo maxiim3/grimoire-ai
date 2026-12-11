@@ -435,6 +435,7 @@ export function verifyStaticOutput({
 
   for (const requiredFile of [
     "index.html",
+    "200.html",
     "404.html",
     ".nojekyll",
     "catalog-manifest.json",
@@ -521,7 +522,7 @@ export function verifyStaticOutput({
   });
 
   if (baseURL !== "/") {
-    const pagesToCheck = ["index.html", "404.html"];
+    const pagesToCheck = ["index.html", "200.html", "404.html"];
     if (shouldExpectPrerenderedPromptPages && publishedIds.length > 0) {
       pagesToCheck.push(join("prompts", publishedIds[0], "index.html"));
     }

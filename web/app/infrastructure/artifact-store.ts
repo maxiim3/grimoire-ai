@@ -72,14 +72,6 @@ async function fetchJsonArtifact<T>(
   fetcher: typeof fetch,
   noCache: boolean,
 ): Promise<T> {
-  if (
-    typeof navigator !== "undefined" &&
-    "onLine" in navigator &&
-    navigator.onLine === false
-  ) {
-    throw new ArtifactStoreError("OFFLINE", `Device is offline while loading ${url}`);
-  }
-
   let response: Response;
   try {
     response = await fetcher(url, noCache ? { cache: "no-cache" } : undefined);
@@ -90,7 +82,9 @@ async function fetchJsonArtifact<T>(
       navigator.onLine === false;
     throw new ArtifactStoreError(
       isOffline ? "OFFLINE" : "NETWORK_ERROR",
-      `Network failure while loading ${url}`,
+      isOffline
+        ? `Device is offline while loading ${url}`
+        : `Network failure while loading ${url}`,
       { cause: error },
     );
   }

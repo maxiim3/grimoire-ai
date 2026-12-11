@@ -1,6 +1,7 @@
 import {
   computed,
-  onBeforeUnmount,
+  getCurrentScope,
+  onScopeDispose,
   ref,
   toValue,
   watch,
@@ -25,8 +26,13 @@ function hasRawContent(prompt: CopyablePrompt): prompt is PromptDetailView {
   return "rawContent" in prompt && typeof prompt.rawContent === "string";
 }
 
+export interface PromptCopyEnginePort {
+  getPrompt(id: string): Promise<PromptDetailView | null>;
+}
+
 export interface UsePromptCopyOptions {
   readonly clipboard?: ClipboardPort;
+  readonly engine?: PromptCopyEnginePort;
 }
 
 export function usePromptCopy(
@@ -110,7 +116,7 @@ export function usePromptCopy(
       doc = currentPrompt;
     } else {
       try {
-        const engine = useCatalogEngine();
+        const engine = options.engine ?? useCatalogEngine();
         doc = await engine.getPrompt(currentPrompt.id);
       } catch (error) {
         copied.value = false;
@@ -142,7 +148,9 @@ export function usePromptCopy(
     }
   }
 
-  onBeforeUnmount(clearResetTimer);
+  if (getCurrentScope()) {
+    onScopeDispose(clearResetTimer);
+  }
 
   return {
     fieldValues,

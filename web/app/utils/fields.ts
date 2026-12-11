@@ -292,3 +292,15 @@ export function tokenizePromptContent(
   pushText(content.length);
   return segments;
 }
+
+export function formatUnfilledFieldsNotice(
+  unfilledCount: number,
+): string | null {
+  if (unfilledCount <= 0) {
+    return null;
+  }
+  if (unfilledCount === 1) {
+    return "1 Field brut conservé";
+  }
+  return `${unfilledCount} Fields bruts conservés`;
+}

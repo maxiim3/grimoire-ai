@@ -35,6 +35,7 @@ export const PromptSummarySchema = z.strictObject({
   contextTags: z.array(z.string()),
   fields: z.array(z.string()),
   bucketId: z.number().int().nonnegative(),
+  searchTitle: z.string(),
   searchText: z.string(),
 });
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   clampSelectedIndex,
   computeNextSelectedIndex,
-  formatUnfilledFieldsNotice,
   resolveCatalogKeyAction,
   resolvePromptActivation,
   shouldTriggerSearchShortcut,
@@ -236,14 +235,6 @@ describe("keyboard-nav", () => {
         "open-drawer",
       );
       expect(resolvePromptActivation({ fields: [] })).toBe("copy-direct");
-    });
-  });
-
-  describe("formatUnfilledFieldsNotice", () => {
-    it("formats singular and plural unfilled Field counts and returns null for 0", () => {
-      expect(formatUnfilledFieldsNotice(0)).toBeNull();
-      expect(formatUnfilledFieldsNotice(1)).toBe("1 Field brut conservé");
-      expect(formatUnfilledFieldsNotice(3)).toBe("3 Fields bruts conservés");
     });
   });
 });

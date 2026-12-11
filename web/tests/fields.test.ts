@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getCopyPayload } from "../app/utils/catalog";
 import {
   extractPromptFieldNames,
+  formatUnfilledFieldsNotice,
   substitutePromptFields,
   tokenizePromptContent,
 } from "../app/utils/fields";
@@ -187,5 +188,13 @@ describe("getCopyPayload with optional Field values", () => {
         "Revérifie src/app.ts.",
       ].join("\n"),
     );
+  });
+});
+
+describe("formatUnfilledFieldsNotice", () => {
+  it("formats singular and plural unfilled Field counts and returns null for 0", () => {
+    expect(formatUnfilledFieldsNotice(0)).toBeNull();
+    expect(formatUnfilledFieldsNotice(1)).toBe("1 Field brut conservé");
+    expect(formatUnfilledFieldsNotice(3)).toBe("3 Fields bruts conservés");
   });
 });
