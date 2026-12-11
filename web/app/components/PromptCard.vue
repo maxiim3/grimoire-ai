@@ -1,13 +1,30 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from "vue";
-import { getCopyPayload, type WebPrompt } from "~/utils/catalog";
+import { computed, onBeforeUnmount, ref } from "vue";
+import {
+  getCopyPayload,
+  getPromptRoute,
+  type WebPrompt,
+} from "~/utils/catalog";
 
 const props = defineProps<{
   prompt: WebPrompt;
 }>();
 
+const promptRoute = computed(() => getPromptRoute(props.prompt.id));
 const copied = ref(false);
 let resetTimer: ReturnType<typeof setTimeout> | undefined;
+
+function onCardClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null;
+  if (target?.closest("button, a")) {
+    return;
+  }
+  const selection = window.getSelection()?.toString();
+  if (selection && selection.length > 0) {
+    return;
+  }
+  void navigateTo(promptRoute.value);
+}
 
 async function copyPrompt(): Promise<void> {
   const payload = getCopyPayload(props.prompt);
@@ -47,7 +64,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <article class="prompt-card" :data-prompt-id="prompt.id">
+  <article
+    class="prompt-card prompt-card--interactive"
+    :data-prompt-id="prompt.id"
+    @click="onCardClick"
+  >
     <header class="prompt-card__header">
       <span
         class="category-pill"
@@ -68,7 +89,11 @@ onBeforeUnmount(() => {
       </ul>
     </header>
 
-    <h2 class="prompt-card__title">{{ prompt.title }}</h2>
+    <h2 class="prompt-card__title">
+      <NuxtLink :to="promptRoute" class="prompt-card__title-link">
+        {{ prompt.title }}
+      </NuxtLink>
+    </h2>
     <p class="prompt-card__usage-note">{{ prompt.usageNote }}</p>
 
     <div
@@ -79,17 +104,20 @@ onBeforeUnmount(() => {
     </div>
 
     <footer class="prompt-card__footer">
-      <span v-if="prompt.isTruncated" class="prompt-card__truncated-hint">
-        Aperçu tronqué — copie intégrale
-      </span>
-      <span v-else class="prompt-card__truncated-hint">Prompt complet</span>
+      <NuxtLink
+        :to="promptRoute"
+        class="prompt-card__detail-link"
+        :aria-label="`Voir tout le Prompt ${prompt.title}`"
+      >
+        Voir tout
+      </NuxtLink>
 
       <button
         type="button"
         class="copy-button"
         :class="{ 'is-copied': copied }"
         :aria-label="`Copier le Prompt ${prompt.title}`"
-        @click="copyPrompt"
+        @click.stop="copyPrompt"
       >
         <span aria-live="polite">
           {{ copied ? "Copié ✓" : "Copier le Prompt" }}

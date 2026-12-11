@@ -1,3 +1,13 @@
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { getPublishedPromptRoutes } from "./app/utils/catalog";
+
+const PROMPTS_SOURCE_DIR = fileURLToPath(
+  new URL("../assets/prompts", import.meta.url),
+);
+
+const promptRoutes = getPublishedPromptRoutes(readdirSync(PROMPTS_SOURCE_DIR));
+
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   modules: ["@nuxt/content"],
@@ -23,7 +33,7 @@ export default defineNuxtConfig({
   nitro: {
     prerender: {
       crawlLinks: true,
-      routes: ["/"],
+      routes: ["/", "/404.html", ...promptRoutes],
     },
   },
 });
