@@ -1,0 +1,6 @@
+web/pnpm-lock.yaml
+web/.nuxt/
+web/.output/
+web/.data/
+web/.nitro/
+web/dist

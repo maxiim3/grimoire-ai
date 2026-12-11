@@ -1,0 +1,29 @@
+export default defineNuxtConfig({
+  compatibilityDate: "2025-07-15",
+  modules: ["@nuxt/content"],
+  content: {
+    experimental: {
+      sqliteConnector: "native",
+    },
+  },
+  css: ["~/assets/css/main.css"],
+  app: {
+    head: {
+      htmlAttrs: { lang: "fr" },
+      title: "Grimoire — Catalogue de Prompts pour agents IA",
+      meta: [
+        {
+          name: "description",
+          content:
+            "Catalogue partagé de Prompts éprouvés pour agents IA, classés par Category et prêts à copier.",
+        },
+      ],
+    },
+  },
+  nitro: {
+    prerender: {
+      crawlLinks: true,
+      routes: ["/"],
+    },
+  },
+});
