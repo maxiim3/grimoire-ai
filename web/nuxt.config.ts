@@ -7,6 +7,11 @@ import {
 } from "./app/infrastructure/catalog-compiler";
 import { getPromptRoute } from "./app/utils/catalog";
 import { normalizeBaseUrl } from "./shared/base-url";
+import {
+  buildPwaManifest,
+  buildWorkboxConfig,
+  PWA_THEME_COLOR,
+} from "./shared/pwa";
 
 const PROMPTS_SOURCE_DIR = fileURLToPath(
   new URL("../assets/prompts", import.meta.url),
@@ -33,10 +38,24 @@ const baseURL = normalizeBaseUrl(process.env.NUXT_APP_BASE_URL);
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
-  modules: [],
+  modules: ["@vite-pwa/nuxt"],
   css: ["~/assets/css/main.css"],
   vite: {
     plugins: [tailwindcss()],
+  },
+  pwa: {
+    registerType: "autoUpdate",
+    scope: baseURL,
+    base: baseURL,
+    manifest: buildPwaManifest(baseURL),
+    generateSW: buildWorkboxConfig(baseURL),
+    client: {
+      installPrompt: false,
+      registerPlugin: true,
+    },
+    devOptions: {
+      enabled: false,
+    },
   },
   runtimeConfig: {
     catalogDir: COMPILED_CATALOG_DIR,
@@ -60,6 +79,25 @@ export default defineNuxtConfig({
         {
           name: "color-scheme",
           content: "light dark",
+        },
+        {
+          name: "theme-color",
+          content: PWA_THEME_COLOR,
+        },
+      ],
+      link: [
+        {
+          rel: "manifest",
+          href: `${baseURL}manifest.webmanifest`,
+        },
+        {
+          rel: "icon",
+          type: "image/svg+xml",
+          href: `${baseURL}icons/icon.svg`,
+        },
+        {
+          rel: "apple-touch-icon",
+          href: `${baseURL}icons/icon-192.png`,
         },
       ],
       script: [

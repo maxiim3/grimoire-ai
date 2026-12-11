@@ -25,6 +25,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.15.0",
+    "@vite-pwa/nuxt": "^2.0.5",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.8.2",
     "vitest": "^4.1.0",

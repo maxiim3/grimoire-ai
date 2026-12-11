@@ -12,6 +12,14 @@ function createFixture(options?: {
   include404?: boolean;
   includeIndex?: boolean;
   includeManifest?: boolean;
+  includePwaManifest?: boolean;
+  includeSw?: boolean;
+  includeManifestLink?: boolean;
+  pwaManifestStartUrl?: string;
+  pwaManifestScope?: string;
+  pwaManifestIconSrc?: string;
+  missingPwaIconFile?: boolean;
+  swContent?: string;
   missingPromptPage?: boolean;
   leakTemplateInHtml?: boolean;
   leakTemplateInJson?: boolean;
@@ -47,9 +55,13 @@ function createFixture(options?: {
     const cdnTag = options?.externalCdnInHtml
       ? `<link rel="stylesheet" href="${options.externalCdnInHtml}">`
       : "";
+    const manifestLinkTag =
+      options?.includeManifestLink !== false
+        ? `<link rel="manifest" href="${prefix}manifest.webmanifest">`
+        : "";
     writeFileSync(
       join(outputDir, "index.html"),
-      `<!doctype html><html><head><link rel="stylesheet" href="${prefix}_nuxt/entry.css">${cdnTag}</head><body><a href="${prefix}prompts/alpha">Alpha</a>${options?.leakTemplateInHtml ? "<span>_template</span>" : ""}</body></html>`,
+      `<!doctype html><html><head>${manifestLinkTag}<link rel="stylesheet" href="${prefix}_nuxt/entry.css">${cdnTag}</head><body><a href="${prefix}prompts/alpha">Alpha</a>${options?.leakTemplateInHtml ? "<span>_template</span>" : ""}</body></html>`,
     );
   }
 
@@ -180,6 +192,59 @@ function createFixture(options?: {
         }),
       );
     }
+  }
+
+  if (options?.includePwaManifest !== false) {
+    mkdirSync(join(outputDir, "icons"), { recursive: true });
+    if (!options?.missingPwaIconFile) {
+      writeFileSync(join(outputDir, "icons", "icon-192.png"), "png-192");
+    }
+    writeFileSync(join(outputDir, "icons", "icon-512.png"), "png-512");
+    writeFileSync(
+      join(outputDir, "icons", "icon-maskable-512.png"),
+      "png-maskable",
+    );
+    writeFileSync(
+      join(outputDir, "manifest.webmanifest"),
+      JSON.stringify({
+        id: prefix,
+        name: "Grimoire",
+        short_name: "Grimoire",
+        display: "standalone",
+        start_url: options?.pwaManifestStartUrl ?? prefix,
+        scope: options?.pwaManifestScope ?? prefix,
+        theme_color: "#1d4ed8",
+        background_color: "#f8f9fa",
+        icons: [
+          {
+            src: options?.pwaManifestIconSrc ?? `${prefix}icons/icon-192.png`,
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: `${prefix}icons/icon-512.png`,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: `${prefix}icons/icon-maskable-512.png`,
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      }),
+    );
+  }
+
+  if (options?.includeSw !== false) {
+    writeFileSync(
+      join(outputDir, "sw.js"),
+      options?.swContent ??
+        `self.skipWaiting();clientsClaim();precacheAndRoute([{url:"${prefix}index.html",revision:"1"},{url:"${prefix}catalog-index.111111111111.json",revision:null}]);registerRoute(/\\/chunks\\/bucket-\\d+\\.[a-f0-9]+\\.json/, new CacheFirst());`,
+    );
   }
 
   return { promptsDir, outputDir };
@@ -389,5 +454,110 @@ describe("verifyStaticOutput", () => {
 
     expect(result.ok).toBe(false);
     expect(result.errors.some((e) => e.includes("/grimoire-ai/"))).toBe(true);
+  });
+
+  it("fails when manifest.webmanifest or sw.js is missing", () => {
+    const { promptsDir, outputDir } = createFixture({
+      includePwaManifest: false,
+      includeSw: false,
+    });
+
+    const result = verifyStaticOutput({
+      outputDir,
+      promptsDir,
+      baseURL: "/",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.errors.some((e) => e.includes("manifest.webmanifest"))).toBe(
+      true,
+    );
+    expect(result.errors.some((e) => e.includes("sw.js"))).toBe(true);
+  });
+
+  it("fails when manifest.webmanifest has wrong start_url/scope, unprefixed icon src, or missing icon file", () => {
+    const badScope = createFixture({
+      baseURL: "/grimoire-ai/",
+      pwaManifestStartUrl: "/",
+      pwaManifestScope: "/",
+      pwaManifestIconSrc: "/icons/icon-192.png",
+    });
+    const badScopeResult = verifyStaticOutput({
+      outputDir: badScope.outputDir,
+      promptsDir: badScope.promptsDir,
+      baseURL: "/grimoire-ai/",
+    });
+    expect(badScopeResult.ok).toBe(false);
+    expect(
+      badScopeResult.errors.some((e) => e.includes("start_url")),
+    ).toBe(true);
+    expect(badScopeResult.errors.some((e) => e.includes("scope"))).toBe(true);
+    expect(badScopeResult.errors.some((e) => e.includes("icon-192.png"))).toBe(
+      true,
+    );
+
+    const missingIcon = createFixture({
+      baseURL: "/grimoire-ai/",
+      missingPwaIconFile: true,
+    });
+    const missingIconResult = verifyStaticOutput({
+      outputDir: missingIcon.outputDir,
+      promptsDir: missingIcon.promptsDir,
+      baseURL: "/grimoire-ai/",
+    });
+    expect(missingIconResult.ok).toBe(false);
+    expect(
+      missingIconResult.errors.some((e) => e.includes("icon-192.png")),
+    ).toBe(true);
+  });
+
+  it("fails when index.html does not link manifest.webmanifest with baseURL", () => {
+    const { promptsDir, outputDir } = createFixture({
+      baseURL: "/grimoire-ai/",
+      includeManifestLink: false,
+    });
+
+    const result = verifyStaticOutput({
+      outputDir,
+      promptsDir,
+      baseURL: "/grimoire-ai/",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(
+      result.errors.some((e) =>
+        e.includes("/grimoire-ai/manifest.webmanifest"),
+      ),
+    ).toBe(true);
+  });
+
+  it("fails when sw.js precaches chunks/bucket- or omits non-root baseURL", () => {
+    const precacheBucket = createFixture({
+      baseURL: "/",
+      swContent: `precacheAndRoute([{url:"/index.html",revision:"1"},{url:"chunks/bucket-0.222222222222.json",revision:null}]);`,
+    });
+    const precacheBucketResult = verifyStaticOutput({
+      outputDir: precacheBucket.outputDir,
+      promptsDir: precacheBucket.promptsDir,
+      baseURL: "/",
+    });
+    expect(precacheBucketResult.ok).toBe(false);
+    expect(
+      precacheBucketResult.errors.some((e) => e.includes("chunks/bucket-")),
+    ).toBe(true);
+
+    const missingBase = createFixture({
+      baseURL: "/grimoire-ai/",
+      swContent: `precacheAndRoute([{url:"/index.html",revision:"1"}]);`,
+    });
+    const missingBaseResult = verifyStaticOutput({
+      outputDir: missingBase.outputDir,
+      promptsDir: missingBase.promptsDir,
+      baseURL: "/grimoire-ai/",
+    });
+    expect(missingBaseResult.ok).toBe(false);
+    expect(
+      missingBaseResult.errors.some((e) => e.includes("sw.js")),
+    ).toBe(true);
   });
 });

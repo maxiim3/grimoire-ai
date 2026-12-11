@@ -249,6 +249,81 @@ function verifyCatalogArtifacts({
   };
 }
 
+function verifyPwaArtifacts({ outputDir, baseURL, errors }) {
+  const manifestPath = join(outputDir, "manifest.webmanifest");
+  if (existsSync(manifestPath)) {
+    const pwaManifest = readJsonSafe(
+      manifestPath,
+      "manifest.webmanifest",
+      errors,
+    );
+    if (pwaManifest && typeof pwaManifest === "object") {
+      if (pwaManifest.start_url !== baseURL) {
+        errors.push(
+          `PWA manifest start_url mismatch: expected "${baseURL}", got "${String(pwaManifest.start_url)}"`,
+        );
+      }
+      if (pwaManifest.scope !== baseURL) {
+        errors.push(
+          `PWA manifest scope mismatch: expected "${baseURL}", got "${String(pwaManifest.scope)}"`,
+        );
+      }
+      if (!Array.isArray(pwaManifest.icons) || pwaManifest.icons.length === 0) {
+        errors.push("PWA manifest missing icons array");
+      } else {
+        for (const icon of pwaManifest.icons) {
+          if (!icon || typeof icon.src !== "string" || icon.src.length === 0) {
+            errors.push("Invalid icon entry in manifest.webmanifest");
+            continue;
+          }
+          if (!icon.src.startsWith(baseURL)) {
+            errors.push(
+              `PWA manifest icon src "${icon.src}" must be prefixed with baseURL "${baseURL}"`,
+            );
+            continue;
+          }
+          const relIconPath = icon.src.slice(baseURL.length);
+          const fullIconPath = join(outputDir, relIconPath);
+          if (!existsSync(fullIconPath)) {
+            errors.push(
+              `Missing PWA manifest icon file on disk: ${relIconPath} (from "${icon.src}")`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  const indexPath = join(outputDir, "index.html");
+  if (existsSync(indexPath)) {
+    const indexHtml = readFileSync(indexPath, "utf8");
+    const expectedManifestHref = `${baseURL}manifest.webmanifest`;
+    const hasManifestLink =
+      indexHtml.includes(`href="${expectedManifestHref}"`) ||
+      indexHtml.includes(`href='${expectedManifestHref}'`);
+    if (!hasManifestLink) {
+      errors.push(
+        `Missing <link rel="manifest" href="${expectedManifestHref}"> in index.html`,
+      );
+    }
+  }
+
+  const swPath = join(outputDir, "sw.js");
+  if (existsSync(swPath)) {
+    const swContent = readFileSync(swPath, "utf8");
+    if (baseURL !== "/" && !swContent.includes(baseURL)) {
+      errors.push(
+        `Expected sw.js to reference normalized baseURL "${baseURL}"`,
+      );
+    }
+    if (/["'][^"']*chunks\/bucket-[^"']*["']/.test(swContent)) {
+      errors.push(
+        `Forbidden precache of "chunks/bucket-" detected in sw.js (must be runtime CacheFirst only)`,
+      );
+    }
+  }
+}
+
 export function verifyStaticOutput({
   outputDir,
   promptsDir,
@@ -286,6 +361,8 @@ export function verifyStaticOutput({
     "404.html",
     ".nojekyll",
     "catalog-manifest.json",
+    "manifest.webmanifest",
+    "sw.js",
   ]) {
     const fullPath = join(outputDir, requiredFile);
     if (!existsSync(fullPath)) {
@@ -352,6 +429,12 @@ export function verifyStaticOutput({
     outputDir,
     publishedIds,
     maxIndexGzipBytes,
+    errors,
+  });
+
+  verifyPwaArtifacts({
+    outputDir,
+    baseURL,
     errors,
   });
 
