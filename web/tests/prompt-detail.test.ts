@@ -84,13 +84,14 @@ describe("getPublishedPromptRoutes", () => {
     ]);
   });
 
-  it("generates routes for all 58 published Prompts in ../assets/prompts and excludes _template", () => {
+  it("generates routes for all 59 published Prompts in ../assets/prompts and excludes _template", () => {
     const entries = readdirSync(PROMPTS_DIR);
     const routes = getPublishedPromptRoutes(entries);
 
-    expect(routes).toHaveLength(58);
+    expect(routes).toHaveLength(59);
     expect(routes).toContain("/prompts/format-de-lecture-des-plans");
     expect(routes).toContain("/prompts/cartographier-l-impact");
+    expect(routes).toContain("/prompts/resoudre-des-conflits-de-merge");
     expect(routes.some((route) => route.includes("_template"))).toBe(false);
     expect(routes.some((route) => route.includes("config"))).toBe(false);
   });
