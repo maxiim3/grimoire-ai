@@ -6,3 +6,8 @@ dist/
 coverage/
 .raycast/
 raycast-env.d.ts
+web/.nuxt/
+web/.output/
+web/.data/
+web/.nitro/
+web/dist
