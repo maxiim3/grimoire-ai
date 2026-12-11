@@ -4,6 +4,8 @@ import {
   Color,
   Icon,
   Keyboard,
+  launchCommand,
+  LaunchType,
   List,
   showToast,
   Toast,
@@ -198,6 +200,19 @@ export function PromptListView({
                 icon={Icon.ArrowCounterClockwise}
                 onAction={() => {
                   void handleResetRanking(prompt);
+                }}
+              />
+            </ActionPanel.Section>
+            <ActionPanel.Section>
+              <Action
+                title="Lancer la Webapp"
+                icon={Icon.Globe}
+                shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+                onAction={() => {
+                  void launchCommand({
+                    name: "launch-webapp",
+                    type: LaunchType.UserInitiated,
+                  });
                 }}
               />
             </ActionPanel.Section>

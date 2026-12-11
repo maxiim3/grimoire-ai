@@ -1,0 +1,3 @@
+# In-app directory picker and LocalStorage for local Webapp repository resolution
+
+Because Raycast executes the compiled extension outside the Git repository and only bundles `assets/` into `environment.assetsPath`, the extension cannot assume where the local `grimoire-ai` clone lives on disk. Rather than hardcoding a user path or scanning the filesystem, the local repository path is configured via an in-app Raycast `Form.FilePicker` persisted in `LocalStorage`; it accepts either the repository root or the `web/` subdirectory and validates it mechanically by checking for `"name": "grimoire-web"` in `package.json`. This keeps the extension portable across machines while preserving `ADR-0001` (root extension installation remains isolated from `web/` dependencies).

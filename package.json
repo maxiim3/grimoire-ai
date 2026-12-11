@@ -27,6 +27,12 @@
       "title": "Exporter Snippets Raycast",
       "description": "Exporter le catalogue Grimoire au format JSON pour les Snippets natifs Raycast",
       "mode": "view"
+    },
+    {
+      "name": "launch-webapp",
+      "title": "Webapp Grimoire",
+      "description": "Démarrer, rebuild et piloter le serveur local de la webapp Grimoire",
+      "mode": "view"
     }
   ],
   "dependencies": {
