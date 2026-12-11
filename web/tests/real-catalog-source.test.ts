@@ -14,7 +14,7 @@ const PROMPTS_DIR = fileURLToPath(
   new URL("../../assets/prompts", import.meta.url),
 );
 
-function parseSimpleFrontmatterTitle(raw: string): {
+function parseSimpleFrontmatterMetadata(raw: string): {
   title: string;
   category: string;
   usageNote: string;
@@ -48,7 +48,7 @@ describe("real ../assets/prompts source", () => {
 
     const rawRecords: RawPromptRecord[] = mdFiles.map((fileName) => {
       const rawFile = readFileSync(resolve(PROMPTS_DIR, fileName), "utf8");
-      const meta = parseSimpleFrontmatterTitle(rawFile);
+      const meta = parseSimpleFrontmatterMetadata(rawFile);
       return {
         stem: fileName.replace(/\.md$/, ""),
         title: meta.title,

@@ -1,36 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import {
-  getCopyPayload,
-  getPromptRoute,
-  type WebPrompt,
-} from "~/utils/catalog";
+import { computed } from "vue";
+import { getPromptRoute, type WebPrompt } from "~/utils/catalog";
 
 const props = defineProps<{
   prompt: WebPrompt;
 }>();
 
 const promptRoute = computed(() => getPromptRoute(props.prompt.id));
-const fieldValues = ref<Record<string, string>>({});
-const copied = ref(false);
-let resetTimer: ReturnType<typeof setTimeout> | undefined;
-
-watch(
-  () => props.prompt.id,
-  () => {
-    fieldValues.value = {};
-  },
+const { fieldValues, copied, updateFieldValue, copyPrompt } = usePromptCopy(
+  () => props.prompt,
 );
 
 function fieldInputId(fieldName: string): string {
   return `card-${props.prompt.id}-field-${fieldName}`;
-}
-
-function updateFieldValue(fieldName: string, value: string): void {
-  fieldValues.value = {
-    ...fieldValues.value,
-    [fieldName]: value,
-  };
 }
 
 function onCardClick(event: MouseEvent): void {
@@ -46,42 +28,6 @@ function onCardClick(event: MouseEvent): void {
   }
   void navigateTo(promptRoute.value);
 }
-
-async function copyPrompt(): Promise<void> {
-  const payload = getCopyPayload(props.prompt, fieldValues.value);
-
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(payload);
-    } else {
-      const textarea = document.createElement("textarea");
-      textarea.value = payload;
-      textarea.setAttribute("readonly", "");
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-    }
-
-    copied.value = true;
-    if (resetTimer) {
-      clearTimeout(resetTimer);
-    }
-    resetTimer = setTimeout(() => {
-      copied.value = false;
-    }, 1800);
-  } catch {
-    copied.value = false;
-  }
-}
-
-onBeforeUnmount(() => {
-  if (resetTimer) {
-    clearTimeout(resetTimer);
-  }
-});
 </script>
 
 <template>

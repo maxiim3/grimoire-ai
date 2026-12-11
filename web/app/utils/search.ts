@@ -35,24 +35,24 @@ function normalizeHyphensAsSpaces(value: string): string {
 }
 
 function buildSearchableText(prompt: WebPrompt): readonly string[] {
-  const fields = [
+  const searchableTexts = [
     prompt.title,
     prompt.usageNote,
     prompt.rawContent,
     ...prompt.contextTags,
   ];
-  return fields.map((field) => normalizeForSearch(field));
+  return searchableTexts.map((text) => normalizeForSearch(text));
 }
 
-function tokenMatchesFields(
+function tokenMatchesAny(
   token: string,
-  normalizedFields: readonly string[],
+  normalizedTexts: readonly string[],
 ): boolean {
   const spacedToken = normalizeHyphensAsSpaces(token);
-  for (const field of normalizedFields) {
+  for (const text of normalizedTexts) {
     if (
-      field.includes(token) ||
-      normalizeHyphensAsSpaces(field).includes(spacedToken)
+      text.includes(token) ||
+      normalizeHyphensAsSpaces(text).includes(spacedToken)
     ) {
       return true;
     }
@@ -104,8 +104,8 @@ export function filterPrompts(
       return true;
     }
 
-    const fields = buildSearchableText(prompt);
-    return tokens.every((token) => tokenMatchesFields(token, fields));
+    const searchableTexts = buildSearchableText(prompt);
+    return tokens.every((token) => tokenMatchesAny(token, searchableTexts));
   });
 }
 
