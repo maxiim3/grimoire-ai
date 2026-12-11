@@ -10,5 +10,13 @@ contextTags:
   - "questions"
   - "conception"
   - "cadrage"
+  - "grill"
+  - "spec-interview"
+  - "trade-offs"
 ---
-Je n'ai pas encore tout réfléchi. Interroge-moi par petites séries de questions courtes (à choix multiples si possible) sur le comportement attendu, l'UX, les cas limites, les compromis et ce qui est hors périmètre, jusqu'à pouvoir écrire la spec. Puis écris-la dans SPEC.md avec une définition de « terminé » vérifiable.
+
+Je n'ai pas encore tout arrêté. Interroge-moi (**grill**) par petites séries de questions courtes, une frontière à la fois (comportement attendu, UX, cas limites, compromis, hors périmètre) :
+
+- Privilégie les questions à choix multiples avec ta **recommandation par défaut** sur chaque point.
+- Si une réponse se trouve déjà dans le code, vérifie-la toi-même au lieu de me la demander.
+- Quand toutes les zones grises sont levées, rédige `SPEC.md` avec une définition de « terminé » vérifiable.

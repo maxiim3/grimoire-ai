@@ -3,29 +3,31 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadCatalog } from "../src/application/load-catalog";
 import { getPromptFields } from "../src/application/render-prompt";
+import { searchCatalogPrompts } from "../src/application/search-prompts";
 import { findMalformedFieldTokens } from "../src/domain/fields";
 import { FilesystemCatalogSource } from "../src/infrastructure/filesystem-catalog-source";
 
 const EMBEDDED_PROMPTS_DIR = path.resolve(process.cwd(), "assets/prompts");
 
 const EXPECTED_CATEGORY_COUNTS: Readonly<Record<string, number>> = {
-  decouverte: 3,
-  cadrage: 3,
-  planification: 6,
-  lecture: 8,
-  implementation: 5,
+  decouverte: 4,
+  cadrage: 6,
+  planification: 8,
+  lecture: 9,
+  implementation: 6,
   refactoring: 2,
   tests: 4,
   debug: 5,
-  relecture: 4,
+  relecture: 6,
   contexte: 4,
   automatisation: 6,
 };
 
-const RESIDUAL_HTML_ENTITY_PATTERN = /&(?:#x[0-9a-fA-F]+|#[0-9]+|quot|lt|gt|amp);/;
+const RESIDUAL_HTML_ENTITY_PATTERN =
+  /&(?:#x[0-9a-fA-F]+|#[0-9]+|quot|lt|gt|amp);/;
 
-describe("Embedded repository catalog (50 initial Prompts)", () => {
-  it("loads and validates all 50 embedded Prompts across 11 SDLC Categories with contextTags, without keyword, and zero residual {cursor}", async () => {
+describe("Embedded repository catalog (60 Prompts)", () => {
+  it("loads and validates all 60 embedded Prompts across 11 SDLC Categories with contextTags, without keyword, and zero residual {cursor}", async () => {
     const catalog = await loadCatalog(
       new FilesystemCatalogSource(EMBEDDED_PROMPTS_DIR),
     );
@@ -36,7 +38,7 @@ describe("Embedded repository catalog (50 initial Prompts)", () => {
       "sans-modif",
       "session-neuve",
     ]);
-    expect(catalog.prompts).toHaveLength(50);
+    expect(catalog.prompts).toHaveLength(60);
 
     const categoryCounts: Record<string, number> = {};
     const allowedCategories = new Set(
@@ -85,7 +87,7 @@ describe("Embedded repository catalog (50 initial Prompts)", () => {
     }
 
     expect(categoryCounts).toEqual(EXPECTED_CATEGORY_COUNTS);
-    expect(promptsWithFieldsCount).toBe(17);
+    expect(promptsWithFieldsCount).toBe(18);
 
     // Ensure no embedded prompt file retains a legacy `keyword:` frontmatter field
     const entries = await readdir(EMBEDDED_PROMPTS_DIR);
@@ -99,6 +101,61 @@ describe("Embedded repository catalog (50 initial Prompts)", () => {
       );
       const frontmatter = raw.split("---")[1] ?? "";
       expect(frontmatter).not.toMatch(/^\s*keyword\s*:/m);
+    }
+  });
+
+  it("finds each of the 8 new AIDD / Matt Pocock Prompts via English jargon queries", async () => {
+    const catalog = await loadCatalog(
+      new FilesystemCatalogSource(EMBEDDED_PROMPTS_DIR),
+    );
+
+    const expectedMatches: ReadonlyArray<readonly [string, string]> = [
+      ["deep-module", "concevoir-des-modules-profonds"],
+      ["throwaway", "prototype-jetable"],
+      ["tracer-bullet", "decouper-en-tranches-verticales"],
+      ["write-prd", "synthetiser-en-spec"],
+      ["stakeholder", "questionnaire-pour-un-tiers"],
+      ["plain-language", "stop-et-reformule-simplement"],
+      ["primary-sources", "enquete-sources-primaires"],
+      ["ubiquitous-language", "aligner-glossaire-et-code"],
+    ];
+
+    for (const [query, expectedPromptId] of expectedMatches) {
+      const results = searchCatalogPrompts(catalog, { query });
+      expect(results.map((prompt) => prompt.id)).toContain(expectedPromptId);
+    }
+  });
+
+  it("finds enriched existing French Prompts via common English AI-engineering jargon queries", async () => {
+    const catalog = await loadCatalog(
+      new FilesystemCatalogSource(EMBEDDED_PROMPTS_DIR),
+    );
+
+    const expectedMatches: ReadonlyArray<readonly [string, string]> = [
+      ["spawn", "code-review-contre-la-spec"],
+      ["subagent", "code-review-contre-la-spec"],
+      ["step-by-step", "revue-point-par-point"],
+      ["step by step", "revue-point-par-point"],
+      ["root-cause", "debug-par-la-cause-racine"],
+      ["tracer-bullet", "decouper-en-tranches-verticales"],
+      ["handoff", "passation-de-contexte"],
+      ["retro", "retro-de-session"],
+      ["grill", "spec-par-interview"],
+      ["dry-run", "garde-fou-avant-action"],
+      ["vertical-slice", "tests-d-abord"],
+      ["red-green-refactor", "tests-d-abord"],
+      ["pr-description", "description-de-pr"],
+      ["merge-conflict", "resoudre-des-conflits-de-merge"],
+      ["diff-review", "audit-et-nettoyage-de-diff"],
+      ["diff-cleanup", "audit-et-nettoyage-de-diff"],
+    ];
+
+    for (const [query, expectedPromptId] of expectedMatches) {
+      const results = searchCatalogPrompts(catalog, { query });
+      expect(
+        results.map((prompt) => prompt.id),
+        `Expected query "${query}" to match Prompt "${expectedPromptId}"`,
+      ).toContain(expectedPromptId);
     }
   });
 });
