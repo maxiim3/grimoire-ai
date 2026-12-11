@@ -1,21 +1,111 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import {
+  DEFAULT_PAGE_LIMIT,
+  type PromptSummaryView,
+} from "~/application/catalog-engine";
+import { parseCatalogUrl, serializeCatalogUrl } from "~/domain/url-codec";
 import {
   createDefaultFilters,
-  filterPrompts,
   hasActiveFilters,
   type CatalogFilterState,
 } from "~/utils/search";
 
-const { data: catalog } = await useCatalog();
+const route = useRoute();
+const engine = useCatalogEngine();
 
-const filters = ref<CatalogFilterState>(createDefaultFilters());
+const initialUrlState = parseCatalogUrl(route.fullPath);
+const filters = ref<CatalogFilterState>({
+  query: initialUrlState.query,
+  categoryId: initialUrlState.categoryId,
+  tagIds: [...initialUrlState.tagIds],
+});
 
-const filteredPrompts = computed(() =>
-  filterPrompts(catalog.value?.prompts ?? [], filters.value),
+const { data: initialPage } = await useCatalog({
+  query: filters.value.query,
+  categoryId: filters.value.categoryId,
+  tagIds: filters.value.tagIds,
+  limit: DEFAULT_PAGE_LIMIT,
+});
+
+const items = ref<readonly PromptSummaryView[]>(initialPage.value?.items ?? []);
+const matchedTotal = ref<number>(initialPage.value?.total ?? 0);
+const totalCatalogCount = ref<number>(
+  initialPage.value?.totalCatalogCount ?? 0,
 );
-
+const nextCursor = ref<string | null>(initialPage.value?.nextCursor ?? null);
+const categories = computed(() => initialPage.value?.categories ?? []);
+const tags = computed(() => initialPage.value?.tags ?? []);
 const isFiltered = computed(() => hasActiveFilters(filters.value));
+const isLoadingMore = ref(false);
+
+let querySequence = 0;
+
+function syncUrl(state: CatalogFilterState): void {
+  if (!import.meta.client) {
+    return;
+  }
+  const serialized = serializeCatalogUrl({
+    query: state.query,
+    categoryId: state.categoryId,
+    tagIds: state.tagIds,
+  });
+  const nextUrl = `${window.location.pathname}${serialized.search}${window.location.hash}`;
+  window.history.replaceState(window.history.state, "", nextUrl);
+}
+
+async function runQuery(): Promise<void> {
+  const seq = ++querySequence;
+  const page = await engine.query({
+    query: filters.value.query,
+    categoryId: filters.value.categoryId,
+    tagIds: filters.value.tagIds,
+    limit: DEFAULT_PAGE_LIMIT,
+  });
+
+  if (seq !== querySequence) {
+    return;
+  }
+
+  items.value = page.items;
+  matchedTotal.value = page.total;
+  totalCatalogCount.value = page.totalCatalogCount;
+  nextCursor.value = page.nextCursor;
+}
+
+async function loadMore(): Promise<void> {
+  if (!nextCursor.value || isLoadingMore.value) {
+    return;
+  }
+  isLoadingMore.value = true;
+  try {
+    const seq = querySequence;
+    const page = await engine.query({
+      query: filters.value.query,
+      categoryId: filters.value.categoryId,
+      tagIds: filters.value.tagIds,
+      cursor: nextCursor.value,
+      limit: DEFAULT_PAGE_LIMIT,
+    });
+    if (seq !== querySequence) {
+      return;
+    }
+    items.value = [...items.value, ...page.items];
+    matchedTotal.value = page.total;
+    nextCursor.value = page.nextCursor;
+  } finally {
+    isLoadingMore.value = false;
+  }
+}
+
+watch(
+  filters,
+  (nextFilters) => {
+    syncUrl(nextFilters);
+    void runQuery();
+  },
+  { deep: false },
+);
 
 function setQuery(query: string) {
   filters.value = { ...filters.value, query };
@@ -50,25 +140,27 @@ function resetFilters() {
             clic.
           </p>
         </div>
-        <div v-if="catalog" class="site-stats" aria-label="Volume du catalogue">
-          <span class="stat-chip"> {{ catalog.prompts.length }} Prompts </span>
-          <span class="stat-chip">
-            {{ catalog.categories.length }} Categories
-          </span>
+        <div
+          v-if="totalCatalogCount > 0"
+          class="site-stats"
+          aria-label="Volume du catalogue"
+        >
+          <span class="stat-chip"> {{ totalCatalogCount }} Prompts </span>
+          <span class="stat-chip"> {{ categories.length }} Categories </span>
         </div>
       </div>
     </header>
 
     <main class="catalog-main">
-      <template v-if="catalog && catalog.prompts.length > 0">
+      <template v-if="totalCatalogCount > 0">
         <CatalogFilters
-          :categories="catalog.categories"
-          :tags="catalog.tags"
+          :categories="categories"
+          :tags="tags"
           :query="filters.query"
           :selected-category-id="filters.categoryId"
           :selected-tag-ids="filters.tagIds"
-          :matched-count="filteredPrompts.length"
-          :total-count="catalog.prompts.length"
+          :matched-count="matchedTotal"
+          :total-count="totalCatalogCount"
           :has-active-filters="isFiltered"
           @update:query="setQuery"
           @update:selected-category-id="setCategoryId"
@@ -77,19 +169,38 @@ function resetFilters() {
         />
 
         <section
-          v-if="filteredPrompts.length > 0"
+          v-if="items.length > 0"
           class="prompt-grid"
           aria-label="Catalogue de Prompts"
         >
           <PromptCard
-            v-for="prompt in filteredPrompts"
+            v-for="prompt in items"
             :key="prompt.id"
             :prompt="prompt"
           />
         </section>
 
+        <div
+          v-if="nextCursor !== null"
+          class="catalog-pagination"
+          style="margin-top: 1.5rem; text-align: center"
+        >
+          <button
+            type="button"
+            class="reset-button reset-button--primary"
+            :disabled="isLoadingMore"
+            @click="loadMore"
+          >
+            {{
+              isLoadingMore
+                ? "Chargement…"
+                : `Afficher plus (${items.length} / ${matchedTotal})`
+            }}
+          </button>
+        </div>
+
         <section
-          v-else
+          v-else-if="items.length === 0"
           class="empty-state empty-state--filtered"
           aria-live="polite"
         >

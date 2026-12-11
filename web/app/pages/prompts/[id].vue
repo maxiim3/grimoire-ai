@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
-import { findPromptById } from "~/utils/catalog";
+import { computed, onMounted, watch } from "vue";
+import { parseCatalogUrl } from "~/domain/url-codec";
 
 const route = useRoute();
 const promptId = computed(() => {
@@ -8,11 +8,7 @@ const promptId = computed(() => {
   return Array.isArray(param) ? (param[0] ?? "") : String(param ?? "");
 });
 
-const { data: catalog } = await useCatalog();
-
-const prompt = computed(() =>
-  catalog.value ? findPromptById(catalog.value, promptId.value) : undefined,
-);
+const { data: prompt } = await usePromptDetail(promptId);
 
 function createNotFoundError() {
   return createError({
@@ -51,9 +47,19 @@ const {
   hasFilledFields,
   copied,
   updateFieldValue,
+  applyFieldValues,
   clearFieldValues,
   copyPrompt,
 } = usePromptCopy(prompt);
+
+onMounted(() => {
+  if (typeof window !== "undefined" && window.location.hash.length > 0) {
+    const parsed = parseCatalogUrl({ hash: window.location.hash });
+    if (Object.keys(parsed.fields).length > 0) {
+      applyFieldValues(parsed.fields);
+    }
+  }
+});
 
 function fieldInputId(fieldName: string): string {
   return `detail-field-${fieldName}`;

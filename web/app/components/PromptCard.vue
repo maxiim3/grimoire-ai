@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { getPromptRoute, type WebPrompt } from "~/utils/catalog";
+import type { PromptSummaryView } from "~/application/catalog-engine";
+import { getPromptRoute } from "~/utils/catalog";
 
 const props = defineProps<{
-  prompt: WebPrompt;
+  prompt: PromptSummaryView;
 }>();
 
 const promptRoute = computed(() => getPromptRoute(props.prompt.id));
@@ -62,17 +63,6 @@ function onCardClick(event: MouseEvent): void {
       </NuxtLink>
     </h2>
     <p class="prompt-card__usage-note">{{ prompt.usageNote }}</p>
-
-    <div
-      class="prompt-card__preview-wrapper"
-      :class="{ 'is-truncated': prompt.isTruncated }"
-    >
-      <PromptHighlightedText
-        :content="prompt.previewText"
-        :field-values="fieldValues"
-        pre-class="prompt-card__preview"
-      />
-    </div>
 
     <div
       v-if="prompt.fields.length > 0"

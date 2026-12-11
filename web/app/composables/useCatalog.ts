@@ -1,89 +1,66 @@
-import type {
-  CatalogBucket,
-  CatalogIndex,
-  CatalogManifest,
-  PromptDocument,
-} from "~/domain/catalog-schema";
+import { computed, toValue, type MaybeRefOrGetter } from "vue";
+import {
+  CatalogEngine,
+  createCatalogEngine,
+  DEFAULT_PAGE_LIMIT,
+  type PromptDetailView,
+  type QueryCriteria,
+  type QueryPage,
+} from "~/application/catalog-engine";
+import { createStaticArtifactStore } from "~/infrastructure/artifact-store";
 import { normalizeBaseUrl } from "~/utils/base-url";
-import type { WebCatalog, WebPrompt } from "~/utils/catalog";
 
-function resolveArtifactUrl(baseURL: string, relativePath: string): string {
-  const cleanPath = relativePath.replace(/^\/+/, "");
-  return `${normalizeBaseUrl(baseURL)}${cleanPath}`;
-}
+let clientEngineInstance: CatalogEngine | null = null;
 
-export function hydrateWebCatalog(
-  index: CatalogIndex,
-  buckets: readonly CatalogBucket[],
-): WebCatalog {
-  const documentById = new Map<string, PromptDocument>();
-  for (const bucket of buckets) {
-    for (const doc of bucket.documents) {
-      documentById.set(doc.id, doc);
-    }
-  }
-
-  const prompts: WebPrompt[] = index.prompts.map((summary) => {
-    const category = index.categories[summary.categoryIdx] ?? {
-      id: "unknown",
-      label: "Inconnue",
-      order: Number.MAX_SAFE_INTEGER,
-    };
-    const tags = summary.tagIdxs
-      .map((tagIdx) => index.tags[tagIdx])
-      .filter((tag): tag is NonNullable<typeof tag> => tag !== undefined);
-    const doc = documentById.get(summary.id);
-
-    return {
-      id: summary.id,
-      title: summary.title,
-      category,
-      usageNote: summary.usageNote,
-      tags,
-      contextTags: [...summary.contextTags],
-      fields: [...summary.fields],
-      rawContent: doc?.rawContent ?? "",
-      previewText: doc?.previewText ?? "",
-      isTruncated: doc?.isTruncated ?? false,
-    };
-  });
-
-  return {
-    categories: index.categories,
-    tags: index.tags,
-    prompts,
-  };
-}
-
-export function useCatalog() {
+export function useCatalogEngine(): CatalogEngine {
   const config = useRuntimeConfig();
   const baseURL = normalizeBaseUrl(config.app.baseURL);
 
-  return useAsyncData<WebCatalog>("grimoire-catalog", async () => {
-    const fetchArtifact = async <T>(relativePath: string): Promise<T> => {
-      const cleanPath = relativePath.replace(/^\/+/, "");
-      if (import.meta.server && typeof config.catalogDir === "string") {
-        const [{ readFile }, { join }] = await Promise.all([
-          import("node:fs/promises"),
-          import("node:path"),
-        ]);
-        const raw = await readFile(join(config.catalogDir, cleanPath), "utf8");
-        return JSON.parse(raw) as T;
-      }
-      return $fetch<T>(resolveArtifactUrl(baseURL, cleanPath));
-    };
+  if (import.meta.server) {
+    const catalogDir =
+      typeof config.catalogDir === "string" ? config.catalogDir : undefined;
+    const store = createStaticArtifactStore({
+      baseURL,
+      readLocalFile: catalogDir
+        ? async (cleanPath: string) => {
+            const [{ readFile }, { join }] = await Promise.all([
+              import("node:fs/promises"),
+              import("node:path"),
+            ]);
+            return readFile(join(catalogDir, cleanPath), "utf8");
+          }
+        : undefined,
+    });
+    return createCatalogEngine({ store });
+  }
 
-    const manifest = await fetchArtifact<CatalogManifest>(
-      "catalog-manifest.json",
-    );
+  if (!clientEngineInstance) {
+    const store = createStaticArtifactStore({ baseURL });
+    clientEngineInstance = createCatalogEngine({ store });
+  }
 
-    const [index, ...buckets] = await Promise.all([
-      fetchArtifact<CatalogIndex>(manifest.indexFile),
-      ...manifest.buckets.map((entry) =>
-        fetchArtifact<CatalogBucket>(entry.file),
-      ),
-    ]);
+  return clientEngineInstance;
+}
 
-    return hydrateWebCatalog(index, buckets);
-  });
+export function useCatalog(initialCriteria?: QueryCriteria) {
+  const engine = useCatalogEngine();
+  return useAsyncData<QueryPage>("grimoire-catalog-index", () =>
+    engine.query({
+      limit: DEFAULT_PAGE_LIMIT,
+      ...initialCriteria,
+    }),
+  );
+}
+
+export function usePromptDetail(id: MaybeRefOrGetter<string>) {
+  const engine = useCatalogEngine();
+  const key = computed(() => `grimoire-prompt-${toValue(id)}`);
+
+  return useAsyncData<PromptDetailView | null>(
+    key,
+    () => engine.getPrompt(toValue(id)),
+    {
+      watch: [() => toValue(id)],
+    },
+  );
 }
