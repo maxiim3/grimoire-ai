@@ -14,7 +14,8 @@
     "postinstall": "nuxt prepare",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "verify:output": "node scripts/verify-static-output.mjs"
   },
   "dependencies": {
     "@nuxt/content": "^3.17.0",

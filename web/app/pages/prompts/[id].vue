@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { findPromptById, getCopyPayload } from "~/utils/catalog";
+import { computed, watch } from "vue";
+import { findPromptById } from "~/utils/catalog";
 
 const route = useRoute();
 const promptId = computed(() => {
@@ -14,13 +14,23 @@ const prompt = computed(() =>
   catalog.value ? findPromptById(catalog.value, promptId.value) : undefined,
 );
 
-if (!prompt.value) {
-  throw createError({
+function createNotFoundError() {
+  return createError({
     statusCode: 404,
     statusMessage: "Prompt introuvable",
     fatal: true,
   });
 }
+
+if (!prompt.value) {
+  throw createNotFoundError();
+}
+
+watch(prompt, (value) => {
+  if (!value) {
+    showError(createNotFoundError());
+  }
+});
 
 useHead(() => ({
   title: prompt.value
@@ -36,72 +46,18 @@ useHead(() => ({
     : [],
 }));
 
-const fieldValues = ref<Record<string, string>>({});
-const copied = ref(false);
-let resetTimer: ReturnType<typeof setTimeout> | undefined;
-
-watch(promptId, () => {
-  fieldValues.value = {};
-});
-
-const hasFilledFields = computed(() =>
-  Object.values(fieldValues.value).some((value) => value.trim().length > 0),
-);
+const {
+  fieldValues,
+  hasFilledFields,
+  copied,
+  updateFieldValue,
+  clearFieldValues,
+  copyPrompt,
+} = usePromptCopy(prompt);
 
 function fieldInputId(fieldName: string): string {
   return `detail-field-${fieldName}`;
 }
-
-function updateFieldValue(fieldName: string, value: string): void {
-  fieldValues.value = {
-    ...fieldValues.value,
-    [fieldName]: value,
-  };
-}
-
-function clearFieldValues(): void {
-  fieldValues.value = {};
-}
-
-async function copyPrompt(): Promise<void> {
-  if (!prompt.value) {
-    return;
-  }
-
-  const payload = getCopyPayload(prompt.value, fieldValues.value);
-
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(payload);
-    } else {
-      const textarea = document.createElement("textarea");
-      textarea.value = payload;
-      textarea.setAttribute("readonly", "");
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      document.body.removeChild(textarea);
-    }
-
-    copied.value = true;
-    if (resetTimer) {
-      clearTimeout(resetTimer);
-    }
-    resetTimer = setTimeout(() => {
-      copied.value = false;
-    }, 1800);
-  } catch {
-    copied.value = false;
-  }
-}
-
-onBeforeUnmount(() => {
-  if (resetTimer) {
-    clearTimeout(resetTimer);
-  }
-});
 </script>
 
 <template>

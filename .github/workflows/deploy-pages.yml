@@ -48,6 +48,11 @@ jobs:
           NUXT_APP_BASE_URL: "/${{ github.event.repository.name }}/"
         run: pnpm --dir web generate
 
+      - name: Verify static output
+        env:
+          NUXT_APP_BASE_URL: "/${{ github.event.repository.name }}/"
+        run: pnpm --dir web verify:output
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

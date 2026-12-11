@@ -21,6 +21,7 @@ function makePrompt(
     usageNote: overrides.usageNote ?? "Usage note par défaut.",
     tags: overrides.tags ?? [],
     contextTags: overrides.contextTags ?? [],
+    fields: overrides.fields ?? [],
     rawContent: overrides.rawContent ?? "Contenu par défaut.",
     previewText: overrides.previewText ?? "Contenu par défaut.",
     isTruncated: overrides.isTruncated ?? false,
