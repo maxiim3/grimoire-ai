@@ -112,15 +112,15 @@ Vérifie ensuite {argument name="cas_limite"} (et laisse {{Majuscule}} tel quel)
     expect(result.convertedFieldsCount).toBe(4);
   });
 
-  it("exports the entire real embedded catalog of 59 Prompts into valid Raycast Snippets JSON", async () => {
+  it("exports the entire real embedded catalog of 60 Prompts into valid Raycast Snippets JSON", async () => {
     const embeddedDir = path.resolve(process.cwd(), "assets/prompts");
     const catalog = await loadCatalog(new FilesystemCatalogSource(embeddedDir));
     const result = exportRaycastSnippets(catalog);
 
-    expect(result.snippets).toHaveLength(59);
+    expect(result.snippets).toHaveLength(60);
 
     const parsed = JSON.parse(result.json) as Array<Record<string, unknown>>;
-    expect(parsed).toHaveLength(59);
+    expect(parsed).toHaveLength(60);
 
     let snippetsWithArguments = 0;
     for (const snippet of parsed) {

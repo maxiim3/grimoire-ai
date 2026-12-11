@@ -18,7 +18,7 @@ const EXPECTED_CATEGORY_COUNTS: Readonly<Record<string, number>> = {
   refactoring: 2,
   tests: 4,
   debug: 5,
-  relecture: 5,
+  relecture: 6,
   contexte: 4,
   automatisation: 6,
 };
@@ -26,8 +26,8 @@ const EXPECTED_CATEGORY_COUNTS: Readonly<Record<string, number>> = {
 const RESIDUAL_HTML_ENTITY_PATTERN =
   /&(?:#x[0-9a-fA-F]+|#[0-9]+|quot|lt|gt|amp);/;
 
-describe("Embedded repository catalog (59 Prompts)", () => {
-  it("loads and validates all 59 embedded Prompts across 11 SDLC Categories with contextTags, without keyword, and zero residual {cursor}", async () => {
+describe("Embedded repository catalog (60 Prompts)", () => {
+  it("loads and validates all 60 embedded Prompts across 11 SDLC Categories with contextTags, without keyword, and zero residual {cursor}", async () => {
     const catalog = await loadCatalog(
       new FilesystemCatalogSource(EMBEDDED_PROMPTS_DIR),
     );
@@ -38,7 +38,7 @@ describe("Embedded repository catalog (59 Prompts)", () => {
       "sans-modif",
       "session-neuve",
     ]);
-    expect(catalog.prompts).toHaveLength(59);
+    expect(catalog.prompts).toHaveLength(60);
 
     const categoryCounts: Record<string, number> = {};
     const allowedCategories = new Set(
@@ -146,6 +146,8 @@ describe("Embedded repository catalog (59 Prompts)", () => {
       ["red-green-refactor", "tests-d-abord"],
       ["pr-description", "description-de-pr"],
       ["merge-conflict", "resoudre-des-conflits-de-merge"],
+      ["diff-review", "audit-et-nettoyage-de-diff"],
+      ["diff-cleanup", "audit-et-nettoyage-de-diff"],
     ];
 
     for (const [query, expectedPromptId] of expectedMatches) {
