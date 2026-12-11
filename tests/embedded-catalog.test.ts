@@ -125,4 +125,34 @@ describe("Embedded repository catalog (58 Prompts)", () => {
       expect(results.map((prompt) => prompt.id)).toContain(expectedPromptId);
     }
   });
+
+  it("finds enriched existing French Prompts via common English AI-engineering jargon queries", async () => {
+    const catalog = await loadCatalog(
+      new FilesystemCatalogSource(EMBEDDED_PROMPTS_DIR),
+    );
+
+    const expectedMatches: ReadonlyArray<readonly [string, string]> = [
+      ["spawn", "code-review-contre-la-spec"],
+      ["subagent", "code-review-contre-la-spec"],
+      ["step-by-step", "revue-point-par-point"],
+      ["step by step", "revue-point-par-point"],
+      ["root-cause", "debug-par-la-cause-racine"],
+      ["tracer-bullet", "decouper-en-tranches-verticales"],
+      ["handoff", "passation-de-contexte"],
+      ["retro", "retro-de-session"],
+      ["grill", "spec-par-interview"],
+      ["dry-run", "garde-fou-avant-action"],
+      ["vertical-slice", "tests-d-abord"],
+      ["red-green-refactor", "tests-d-abord"],
+      ["pr-description", "description-de-pr"],
+    ];
+
+    for (const [query, expectedPromptId] of expectedMatches) {
+      const results = searchCatalogPrompts(catalog, { query });
+      expect(
+        results.map((prompt) => prompt.id),
+        `Expected query "${query}" to match Prompt "${expectedPromptId}"`,
+      ).toContain(expectedPromptId);
+    }
+  });
 });

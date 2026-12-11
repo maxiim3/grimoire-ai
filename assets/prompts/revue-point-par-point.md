@@ -10,9 +10,12 @@ contextTags:
   - "plan-dense"
   - "arbitrage"
   - "pas-a-pas"
+  - "step-by-step"
   - "validation"
 ---
-Ta réponse est trop dense pour que je la valide d'un bloc. On va la reprendre point par point, sans rien perdre.
+
+Ta réponse est trop dense pour que je la valide d'un bloc. On va la reprendre point par point (**step-by-step**), sans rien perdre.
+
 1. Dresse d'abord la liste numérotée de tous les points de ta réponse et de ton investigation : décisions, hypothèses, risques, questions ouvertes, éléments que tu as vérifiés. Une ligne par point, rien d'omis, rien d'ajouté. Attends que je confirme la liste.
 2. Traite ensuite un seul point à la fois : ce que tu proposes, sur quoi tu t'appuies (fichier:ligne ou sortie de commande), ce qui reste supposé, et la question que tu me poses s'il y en a une. Puis arrête-toi et attends ma réponse.
 3. Après chaque point, affiche le suivi : points clos (avec la décision prise en 1 ligne), point en cours, points restants. Si ma réponse change un point déjà clos ou à venir, signale-le tout de suite.
