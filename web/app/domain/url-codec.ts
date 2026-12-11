@@ -31,7 +31,7 @@ function safeDecode(raw: string): string {
 }
 
 function isValidSlug(value: string): boolean {
-  return SLUG_PATTERN.test(value);
+  return SLUG_PATTERN.test(value) && !FORBIDDEN_KEYS.has(value.toLowerCase());
 }
 
 function isValidFieldName(name: string): boolean {

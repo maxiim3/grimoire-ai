@@ -6,6 +6,20 @@ import { verifyStaticOutput } from "../scripts/verify-static-output.mjs";
 
 const tempDirs: string[] = [];
 
+const VALID_STATIC_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
 function createFixture(options?: {
   baseURL?: string;
   includeNojekyll?: boolean;
@@ -15,6 +29,7 @@ function createFixture(options?: {
   includePwaManifest?: boolean;
   includeSw?: boolean;
   includeManifestLink?: boolean;
+  cspContent?: string | null;
   pwaManifestStartUrl?: string;
   pwaManifestScope?: string;
   pwaManifestIconSrc?: string;
@@ -59,9 +74,15 @@ function createFixture(options?: {
       options?.includeManifestLink !== false
         ? `<link rel="manifest" href="${prefix}manifest.webmanifest">`
         : "";
+    const cspValue =
+      options?.cspContent === undefined ? VALID_STATIC_CSP : options.cspContent;
+    const cspTag =
+      cspValue !== null
+        ? `<meta http-equiv="Content-Security-Policy" content="${cspValue}">`
+        : "";
     writeFileSync(
       join(outputDir, "index.html"),
-      `<!doctype html><html><head>${manifestLinkTag}<link rel="stylesheet" href="${prefix}_nuxt/entry.css">${cdnTag}</head><body><a href="${prefix}prompts/alpha">Alpha</a>${options?.leakTemplateInHtml ? "<span>_template</span>" : ""}</body></html>`,
+      `<!doctype html><html><head>${cspTag}${manifestLinkTag}<link rel="stylesheet" href="${prefix}_nuxt/entry.css">${cdnTag}</head><body><a href="${prefix}prompts/alpha">Alpha</a>${options?.leakTemplateInHtml ? "<span>_template</span>" : ""}</body></html>`,
     );
   }
 
@@ -558,6 +579,67 @@ describe("verifyStaticOutput", () => {
     expect(missingBaseResult.ok).toBe(false);
     expect(
       missingBaseResult.errors.some((e) => e.includes("sw.js")),
+    ).toBe(true);
+  });
+
+  it("fails when index.html is missing the static Content-Security-Policy meta tag", () => {
+    const { promptsDir, outputDir } = createFixture({
+      cspContent: null,
+    });
+
+    const result = verifyStaticOutput({
+      outputDir,
+      promptsDir,
+      baseURL: "/",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(
+      result.errors.some((e) => e.includes("Content-Security-Policy")),
+    ).toBe(true);
+  });
+
+  it("fails when Content-Security-Policy contains unsafe-eval, frame-ancestors, or disallowed origins", () => {
+    const unsafeEval = createFixture({
+      cspContent: `${VALID_STATIC_CSP}; script-src 'self' 'unsafe-eval'`,
+    });
+    const unsafeEvalResult = verifyStaticOutput({
+      outputDir: unsafeEval.outputDir,
+      promptsDir: unsafeEval.promptsDir,
+      baseURL: "/",
+    });
+    expect(unsafeEvalResult.ok).toBe(false);
+    expect(
+      unsafeEvalResult.errors.some((e) => e.includes("unsafe-eval")),
+    ).toBe(true);
+
+    const externalOrigin = createFixture({
+      cspContent:
+        "default-src 'self'; script-src 'self' https://cdn.example.com; object-src 'none'",
+    });
+    const externalOriginResult = verifyStaticOutput({
+      outputDir: externalOrigin.outputDir,
+      promptsDir: externalOrigin.promptsDir,
+      baseURL: "/",
+    });
+    expect(externalOriginResult.ok).toBe(false);
+    expect(
+      externalOriginResult.errors.some((e) =>
+        e.includes("https://cdn.example.com"),
+      ),
+    ).toBe(true);
+
+    const frameAncestors = createFixture({
+      cspContent: `${VALID_STATIC_CSP}; frame-ancestors 'none'`,
+    });
+    const frameAncestorsResult = verifyStaticOutput({
+      outputDir: frameAncestors.outputDir,
+      promptsDir: frameAncestors.promptsDir,
+      baseURL: "/",
+    });
+    expect(frameAncestorsResult.ok).toBe(false);
+    expect(
+      frameAncestorsResult.errors.some((e) => e.includes("frame-ancestors")),
     ).toBe(true);
   });
 });

@@ -35,6 +35,19 @@ const promptRoutes =
     ? initialCompiled.index.prompts.map((prompt) => getPromptRoute(prompt.id))
     : [];
 const baseURL = normalizeBaseUrl(process.env.NUXT_APP_BASE_URL);
+const STATIC_CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -71,6 +84,10 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: "fr" },
       title: "Grimoire — Catalogue de Prompts pour agents IA",
       meta: [
+        {
+          "http-equiv": "Content-Security-Policy",
+          content: STATIC_CONTENT_SECURITY_POLICY,
+        },
         {
           name: "description",
           content:

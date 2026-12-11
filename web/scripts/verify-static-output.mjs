@@ -13,6 +13,12 @@ const FORBIDDEN_CDN_HOSTS = [
   "fonts.gstatic.com",
   "api.iconify.design",
 ];
+const ALLOWED_CSP_SOURCES = new Set([
+  "'self'",
+  "'unsafe-inline'",
+  "'none'",
+  "data:",
+]);
 
 export const DEFAULT_MAX_CLIENT_JS_GZIP_BYTES = 120 * 1024;
 export const DEFAULT_MAX_INDEX_GZIP_BYTES = 100 * 1024;
@@ -324,6 +330,77 @@ function verifyPwaArtifacts({ outputDir, baseURL, errors }) {
   }
 }
 
+function decodeHtmlEntities(value) {
+  return value
+    .replace(/&#39;|&#x27;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&amp;/gi, "&");
+}
+
+function extractCspMetaContent(html) {
+  const metaTagPattern = /<meta\b[^>]*>/gi;
+  for (const match of html.matchAll(metaTagPattern)) {
+    const tag = match[0];
+    if (!/\bhttp-equiv\s*=\s*["']Content-Security-Policy["']/i.test(tag)) {
+      continue;
+    }
+    const contentMatch = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+    if (!contentMatch) {
+      return "";
+    }
+    return decodeHtmlEntities(contentMatch[1] ?? contentMatch[2] ?? "").trim();
+  }
+  return null;
+}
+
+function verifyCspMeta({ outputDir, errors }) {
+  const indexPath = join(outputDir, "index.html");
+  if (!existsSync(indexPath)) {
+    return;
+  }
+
+  const indexHtml = readFileSync(indexPath, "utf8");
+  const cspContent = extractCspMetaContent(indexHtml);
+  if (cspContent === null || cspContent.length === 0) {
+    errors.push(
+      `Missing <meta http-equiv="Content-Security-Policy" content="..."> in index.html`,
+    );
+    return;
+  }
+
+  if (/unsafe-eval/i.test(cspContent)) {
+    errors.push(
+      `Forbidden "unsafe-eval" directive found in Content-Security-Policy of index.html`,
+    );
+  }
+
+  const directives = cspContent
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+
+  for (const directive of directives) {
+    const tokens = directive.split(/\s+/);
+    const directiveName = tokens[0]?.toLowerCase() ?? "";
+    const sources = tokens.slice(1);
+
+    if (directiveName === "frame-ancestors") {
+      errors.push(
+        `Forbidden "frame-ancestors" directive in <meta> Content-Security-Policy of index.html (ignored by browsers in meta tags)`,
+      );
+      continue;
+    }
+
+    for (const source of sources) {
+      if (!ALLOWED_CSP_SOURCES.has(source)) {
+        errors.push(
+          `Disallowed Content-Security-Policy source "${source}" in directive "${directiveName}" of index.html`,
+        );
+      }
+    }
+  }
+}
+
 export function verifyStaticOutput({
   outputDir,
   promptsDir,
@@ -435,6 +512,11 @@ export function verifyStaticOutput({
   verifyPwaArtifacts({
     outputDir,
     baseURL,
+    errors,
+  });
+
+  verifyCspMeta({
+    outputDir,
     errors,
   });
 
