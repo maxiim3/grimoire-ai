@@ -1,6 +1,11 @@
+import {
+  extractPromptFieldNames,
+  substitutePromptFields,
+  type FieldValues,
+} from "./fields";
+
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/;
 const PREVIEW_MAX_CHARS = 240;
-const STICKY_FIELD_PATTERN = /\{\{([a-z][a-z0-9_-]*)\}\}/y;
 
 export interface CatalogCategory {
   readonly id: string;
@@ -63,166 +68,6 @@ export function extractRawMarkdownBody(rawbody: string): string {
   const normalized = rawbody.replace(/\r\n/g, "\n");
   const withoutFrontmatter = normalized.replace(FRONTMATTER_PATTERN, "");
   return withoutFrontmatter.trim();
-}
-
-function findLineEnd(content: string, from: number): number {
-  const newlineIndex = content.indexOf("\n", from);
-  return newlineIndex === -1 ? content.length : newlineIndex;
-}
-
-function isClosingFenceLine(
-  content: string,
-  lineStart: number,
-  lineEnd: number,
-  fenceChar: string,
-  minFenceLength: number,
-): boolean {
-  let index = lineStart;
-  let leadingSpaces = 0;
-  while (index < lineEnd && leadingSpaces < 3 && content[index] === " ") {
-    index++;
-    leadingSpaces++;
-  }
-
-  let count = 0;
-  while (index < lineEnd && content[index] === fenceChar) {
-    index++;
-    count++;
-  }
-
-  if (count < minFenceLength) {
-    return false;
-  }
-
-  while (index < lineEnd) {
-    const ch = content[index];
-    if (ch !== " " && ch !== "\t" && ch !== "\r") {
-      return false;
-    }
-    index++;
-  }
-
-  return true;
-}
-
-function tryConsumeFencedCodeBlock(content: string, lineStart: number): number {
-  const lineEnd = findLineEnd(content, lineStart);
-  let index = lineStart;
-  let leadingSpaces = 0;
-
-  while (index < lineEnd && leadingSpaces < 3 && content[index] === " ") {
-    index++;
-    leadingSpaces++;
-  }
-
-  const fenceChar = content[index];
-  if (fenceChar !== "`" && fenceChar !== "~") {
-    return -1;
-  }
-
-  let fenceLength = 0;
-  while (index < lineEnd && content[index] === fenceChar) {
-    index++;
-    fenceLength++;
-  }
-
-  if (fenceLength < 3) {
-    return -1;
-  }
-
-  if (fenceChar === "`" && content.slice(index, lineEnd).includes("`")) {
-    return -1;
-  }
-
-  let cursor = lineEnd < content.length ? lineEnd + 1 : content.length;
-  while (cursor < content.length) {
-    const nextLineEnd = findLineEnd(content, cursor);
-    const closed = isClosingFenceLine(
-      content,
-      cursor,
-      nextLineEnd,
-      fenceChar,
-      fenceLength,
-    );
-    cursor = nextLineEnd < content.length ? nextLineEnd + 1 : content.length;
-    if (closed) {
-      break;
-    }
-  }
-
-  return cursor;
-}
-
-function findInlineCodeSpanEnd(
-  content: string,
-  openEnd: number,
-  tickLength: number,
-): number {
-  let cursor = openEnd;
-  while (cursor < content.length) {
-    if (content[cursor] === "`") {
-      let runEnd = cursor;
-      while (runEnd < content.length && content[runEnd] === "`") {
-        runEnd++;
-      }
-      if (runEnd - cursor === tickLength) {
-        return runEnd;
-      }
-      cursor = runEnd;
-    } else {
-      cursor++;
-    }
-  }
-  return -1;
-}
-
-export function extractPromptFieldNames(content: string): readonly string[] {
-  const fields: string[] = [];
-  const seen = new Set<string>();
-  let cursor = 0;
-  let atLineStart = true;
-
-  while (cursor < content.length) {
-    if (atLineStart) {
-      const fencedEnd = tryConsumeFencedCodeBlock(content, cursor);
-      if (fencedEnd !== -1) {
-        cursor = fencedEnd;
-        atLineStart = true;
-        continue;
-      }
-    }
-
-    if (content[cursor] === "`") {
-      let runEnd = cursor;
-      while (runEnd < content.length && content[runEnd] === "`") {
-        runEnd++;
-      }
-      const tickLength = runEnd - cursor;
-      const spanEnd = findInlineCodeSpanEnd(content, runEnd, tickLength);
-      cursor = spanEnd !== -1 ? spanEnd : runEnd;
-      atLineStart = false;
-      continue;
-    }
-
-    if (content[cursor] === "{" && content[cursor + 1] === "{") {
-      STICKY_FIELD_PATTERN.lastIndex = cursor;
-      const match = STICKY_FIELD_PATTERN.exec(content);
-      if (match && match[1]) {
-        if (!seen.has(match[1])) {
-          seen.add(match[1]);
-          fields.push(match[1]);
-        }
-        cursor += match[0].length;
-        atLineStart = false;
-        continue;
-      }
-    }
-
-    atLineStart = content[cursor] === "\n";
-    cursor++;
-  }
-
-  return fields;
 }
 
 export function createPreviewText(
@@ -310,8 +155,11 @@ export function buildCatalog(
   };
 }
 
-export function getCopyPayload(prompt: Pick<WebPrompt, "rawContent">): string {
-  return prompt.rawContent;
+export function getCopyPayload(
+  prompt: Pick<WebPrompt, "rawContent">,
+  fieldValues?: FieldValues,
+): string {
+  return substitutePromptFields(prompt.rawContent, fieldValues);
 }
 
 export function getPromptRoute(id: string): string {
