@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { normalizeBaseUrl } from "./app/utils/base-url";
 import { getPublishedPromptRoutes } from "./app/utils/catalog";
 
 const PROMPTS_SOURCE_DIR = fileURLToPath(
@@ -7,6 +8,7 @@ const PROMPTS_SOURCE_DIR = fileURLToPath(
 );
 
 const promptRoutes = getPublishedPromptRoutes(readdirSync(PROMPTS_SOURCE_DIR));
+const baseURL = normalizeBaseUrl(process.env.NUXT_APP_BASE_URL);
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -18,6 +20,7 @@ export default defineNuxtConfig({
   },
   css: ["~/assets/css/main.css"],
   app: {
+    baseURL,
     head: {
       htmlAttrs: { lang: "fr" },
       title: "Grimoire — Catalogue de Prompts pour agents IA",
