@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { findPromptById, getCopyPayload } from "~/utils/catalog";
 
 const route = useRoute();
@@ -36,15 +36,39 @@ useHead(() => ({
     : [],
 }));
 
+const fieldValues = ref<Record<string, string>>({});
 const copied = ref(false);
 let resetTimer: ReturnType<typeof setTimeout> | undefined;
+
+watch(promptId, () => {
+  fieldValues.value = {};
+});
+
+const hasFilledFields = computed(() =>
+  Object.values(fieldValues.value).some((value) => value.trim().length > 0),
+);
+
+function fieldInputId(fieldName: string): string {
+  return `detail-field-${fieldName}`;
+}
+
+function updateFieldValue(fieldName: string, value: string): void {
+  fieldValues.value = {
+    ...fieldValues.value,
+    [fieldName]: value,
+  };
+}
+
+function clearFieldValues(): void {
+  fieldValues.value = {};
+}
 
 async function copyPrompt(): Promise<void> {
   if (!prompt.value) {
     return;
   }
 
-  const payload = getCopyPayload(prompt.value);
+  const payload = getCopyPayload(prompt.value, fieldValues.value);
 
   try {
     if (navigator.clipboard?.writeText) {
@@ -142,18 +166,57 @@ onBeforeUnmount(() => {
           class="prompt-detail__section"
           aria-label="Fields"
         >
-          <h2 class="prompt-detail__section-title">Fields</h2>
-          <ul class="field-chip-list">
-            <li v-for="field in prompt.fields" :key="field" class="field-chip">
-              <code>&#123;&#123;{{ field }}&#125;&#125;</code>
-            </li>
-          </ul>
+          <div class="prompt-detail__section-header">
+            <h2 class="prompt-detail__section-title">Fields</h2>
+            <button
+              v-if="hasFilledFields"
+              type="button"
+              class="reset-button"
+              @click="clearFieldValues"
+            >
+              Effacer les Fields
+            </button>
+          </div>
+          <p class="prompt-detail__fields-hint">
+            Remplissage optionnel : une saisie met à jour toutes les occurrences
+            du Field. Les Fields laissés vides conservent leur syntaxe brute
+            <code>&#123;&#123;name&#125;&#125;</code> à la copie.
+          </p>
+          <div class="field-form-grid">
+            <div
+              v-for="field in prompt.fields"
+              :key="field"
+              class="field-form-item"
+            >
+              <label :for="fieldInputId(field)" class="field-chip">
+                <code>&#123;&#123;{{ field }}&#125;&#125;</code>
+              </label>
+              <input
+                :id="fieldInputId(field)"
+                type="text"
+                class="field-input"
+                :value="fieldValues[field] ?? ''"
+                :placeholder="`Optionnel — sinon {{${field}}} est conservé`"
+                :aria-label="`Field ${field} (optionnel)`"
+                @input="
+                  updateFieldValue(
+                    field,
+                    ($event.target as HTMLInputElement).value,
+                  )
+                "
+              />
+            </div>
+          </div>
         </section>
 
         <section class="prompt-detail__section" aria-label="Contenu du Prompt">
           <h2 class="prompt-detail__section-title">Prompt</h2>
           <div class="prompt-detail__body-wrapper">
-            <pre class="prompt-detail__body">{{ prompt.rawContent }}</pre>
+            <PromptHighlightedText
+              :content="prompt.rawContent"
+              :field-values="fieldValues"
+              pre-class="prompt-detail__body"
+            />
           </div>
         </section>
 

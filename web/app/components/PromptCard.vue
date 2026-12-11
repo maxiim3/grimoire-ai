@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import {
   getCopyPayload,
   getPromptRoute,
@@ -11,12 +11,33 @@ const props = defineProps<{
 }>();
 
 const promptRoute = computed(() => getPromptRoute(props.prompt.id));
+const fieldValues = ref<Record<string, string>>({});
 const copied = ref(false);
 let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
+watch(
+  () => props.prompt.id,
+  () => {
+    fieldValues.value = {};
+  },
+);
+
+function fieldInputId(fieldName: string): string {
+  return `card-${props.prompt.id}-field-${fieldName}`;
+}
+
+function updateFieldValue(fieldName: string, value: string): void {
+  fieldValues.value = {
+    ...fieldValues.value,
+    [fieldName]: value,
+  };
+}
+
 function onCardClick(event: MouseEvent): void {
   const target = event.target as HTMLElement | null;
-  if (target?.closest("button, a")) {
+  if (
+    target?.closest("button, a, input, label, textarea, .prompt-card__fields")
+  ) {
     return;
   }
   const selection = window.getSelection()?.toString();
@@ -27,7 +48,7 @@ function onCardClick(event: MouseEvent): void {
 }
 
 async function copyPrompt(): Promise<void> {
-  const payload = getCopyPayload(props.prompt);
+  const payload = getCopyPayload(props.prompt, fieldValues.value);
 
   try {
     if (navigator.clipboard?.writeText) {
@@ -100,7 +121,36 @@ onBeforeUnmount(() => {
       class="prompt-card__preview-wrapper"
       :class="{ 'is-truncated': prompt.isTruncated }"
     >
-      <pre class="prompt-card__preview">{{ prompt.previewText }}</pre>
+      <PromptHighlightedText
+        :content="prompt.previewText"
+        :field-values="fieldValues"
+        pre-class="prompt-card__preview"
+      />
+    </div>
+
+    <div
+      v-if="prompt.fields.length > 0"
+      class="prompt-card__fields"
+      aria-label="Fields optionnels"
+      @click.stop
+    >
+      <div v-for="field in prompt.fields" :key="field" class="field-input-row">
+        <label :for="fieldInputId(field)" class="field-input-label">
+          <code>&#123;&#123;{{ field }}&#125;&#125;</code>
+        </label>
+        <input
+          :id="fieldInputId(field)"
+          type="text"
+          class="field-input field-input--compact"
+          :value="fieldValues[field] ?? ''"
+          placeholder="Optionnel"
+          :aria-label="`Field ${field} (optionnel)`"
+          @click.stop
+          @input="
+            updateFieldValue(field, ($event.target as HTMLInputElement).value)
+          "
+        />
+      </div>
     </div>
 
     <footer class="prompt-card__footer">
