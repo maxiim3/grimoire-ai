@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import {
   compileCatalogFromDir,
   getPrerenderThreshold,
@@ -34,6 +35,9 @@ export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   modules: [],
   css: ["~/assets/css/main.css"],
+  vite: {
+    plugins: [tailwindcss()],
+  },
   runtimeConfig: {
     catalogDir: COMPILED_CATALOG_DIR,
   },
@@ -52,6 +56,15 @@ export default defineNuxtConfig({
           name: "description",
           content:
             "Catalogue partagé de Prompts éprouvés pour agents IA, classés par Category et prêts à copier.",
+        },
+        {
+          name: "color-scheme",
+          content: "light dark",
+        },
+      ],
+      script: [
+        {
+          innerHTML: `(function(){try{var k='grimoire-theme';var s=localStorage.getItem(k);var d=s==='dark'||(s!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d){document.documentElement.classList.add('dark');document.documentElement.dataset.theme='dark';}else{document.documentElement.dataset.theme='light';}}catch(e){}})();`,
         },
       ],
     },

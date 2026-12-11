@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { ref } from "vue";
+import type { FacetCounts } from "~/application/catalog-engine";
 import type { CatalogCategory, CatalogTag } from "~/utils/catalog";
-import { shouldFocusSearchOnKeydown } from "~/utils/search";
 
 const props = defineProps<{
   categories: readonly CatalogCategory[];
   tags: readonly CatalogTag[];
+  facetCounts: FacetCounts;
   query: string;
   selectedCategoryId: string | null;
   selectedTagIds: readonly string[];
@@ -23,22 +24,12 @@ const emit = defineEmits<{
 
 const searchInputRef = ref<HTMLInputElement | null>(null);
 
-function handleQueryInput(event: Event) {
+function handleQueryInput(event: Event): void {
   const target = event.target as HTMLInputElement;
   emit("update:query", target.value);
 }
 
-function handleQueryKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    if (props.query.length > 0) {
-      emit("update:query", "");
-    } else {
-      searchInputRef.value?.blur();
-    }
-  }
-}
-
-function selectCategory(categoryId: string | null) {
+function selectCategory(categoryId: string | null): void {
   if (categoryId !== null && props.selectedCategoryId === categoryId) {
     emit("update:selectedCategoryId", null);
     return;
@@ -46,149 +37,210 @@ function selectCategory(categoryId: string | null) {
   emit("update:selectedCategoryId", categoryId);
 }
 
-function handleGlobalKeydown(event: KeyboardEvent) {
-  if (
-    shouldFocusSearchOnKeydown({
-      key: event.key,
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-      altKey: event.altKey,
-      defaultPrevented: event.defaultPrevented,
-      target:
-        event.target instanceof Element
-          ? {
-              tagName: event.target.tagName,
-              isContentEditable:
-                event.target instanceof HTMLElement
-                  ? event.target.isContentEditable
-                  : false,
-              closest: (selector: string) =>
-                event.target instanceof Element
-                  ? event.target.closest(selector)
-                  : null,
-            }
-          : null,
-    })
-  ) {
-    event.preventDefault();
-    searchInputRef.value?.focus();
-    searchInputRef.value?.select();
-  }
+function focusSearch(): void {
+  searchInputRef.value?.focus();
+  searchInputRef.value?.select();
 }
 
-onMounted(() => {
-  window.addEventListener("keydown", handleGlobalKeydown);
-});
+function blurSearch(): void {
+  searchInputRef.value?.blur();
+}
 
-onBeforeUnmount(() => {
-  window.removeEventListener("keydown", handleGlobalKeydown);
+function isSearchFocused(): boolean {
+  return (
+    import.meta.client &&
+    searchInputRef.value !== null &&
+    document.activeElement === searchInputRef.value
+  );
+}
+
+defineExpose({
+  focusSearch,
+  blurSearch,
+  isSearchFocused,
 });
 </script>
 
 <template>
-  <section class="catalog-controls" aria-label="Recherche et filtres">
-    <div class="search-bar">
+  <section
+    class="rounded-xl border border-(--border-subtle) bg-(--bg-surface) p-4 sm:p-5"
+    aria-label="Recherche et filtres"
+  >
+    <div class="relative flex items-center">
       <label class="sr-only" for="catalog-search-input">
         Rechercher un Prompt
       </label>
+      <svg
+        class="pointer-events-none absolute left-3.5 h-4 w-4 text-(--ink-muted)"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.3-4.3" />
+      </svg>
       <input
         id="catalog-search-input"
         ref="searchInputRef"
         type="search"
-        class="search-bar__input"
+        class="w-full rounded-lg border border-(--border-strong) bg-(--bg-page) py-2.5 pl-10 pr-24 text-sm text-(--ink-primary) placeholder:text-(--ink-muted) focus:border-(--accent)"
         :value="query"
-        placeholder="Rechercher un Prompt (titre, Usage note, contenu, Context tag : root-cause, handoff…)"
+        placeholder="Rechercher un Prompt (titre, Usage note, Context tag : root-cause, handoff…)"
         autocomplete="off"
         spellcheck="false"
         @input="handleQueryInput"
-        @keydown="handleQueryKeydown"
       />
       <button
         v-if="query.length > 0"
         type="button"
-        class="search-bar__clear"
+        class="absolute right-2.5 rounded-md border border-(--border-subtle) bg-(--bg-surface) px-2 py-1 text-xs font-medium text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary) cursor-pointer"
         aria-label="Effacer la recherche"
         @click="emit('update:query', '')"
       >
         Effacer
       </button>
-      <kbd
+      <div
         v-else
-        class="search-bar__shortcut"
-        title="Appuyez sur / pour rechercher"
+        class="pointer-events-none absolute right-2.5 hidden items-center gap-1 sm:flex"
         aria-hidden="true"
       >
-        /
-      </kbd>
+        <kbd
+          class="rounded border border-(--border-subtle) bg-(--bg-surface) px-1.5 py-0.5 text-[11px] font-medium text-(--ink-muted)"
+        >
+          /
+        </kbd>
+        <kbd
+          class="rounded border border-(--border-subtle) bg-(--bg-surface) px-1.5 py-0.5 text-[11px] font-medium text-(--ink-muted)"
+        >
+          ⌘K
+        </kbd>
+      </div>
     </div>
 
-    <div class="filter-groups">
-      <div class="filter-group" role="group" aria-label="Filtrer par Category">
-        <span class="filter-group__label">Category</span>
-        <div class="filter-pills">
+    <div class="mt-4 space-y-3">
+      <div role="group" aria-label="Filtrer par Category">
+        <span class="block text-xs font-semibold text-(--ink-muted)">
+          Category
+        </span>
+        <div class="mt-1.5 flex flex-wrap gap-1.5">
           <button
             type="button"
-            class="filter-pill"
-            :class="{ 'is-active': selectedCategoryId === null }"
+            class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+            :class="
+              selectedCategoryId === null
+                ? 'border-(--accent) bg-(--accent) text-white'
+                : 'border-(--border-subtle) bg-(--bg-page) text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary)'
+            "
             :aria-pressed="selectedCategoryId === null"
             @click="selectCategory(null)"
           >
-            Toutes
+            <span>Toutes</span>
           </button>
+
           <button
             v-for="category in categories"
             :key="category.id"
             type="button"
-            class="filter-pill"
-            :class="{ 'is-active': selectedCategoryId === category.id }"
+            class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+            :class="
+              selectedCategoryId === category.id
+                ? 'border-(--accent) bg-(--accent) text-white'
+                : 'border-(--border-subtle) bg-(--bg-page) text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary)'
+            "
             :aria-pressed="selectedCategoryId === category.id"
             :data-category="category.id"
             @click="selectCategory(category.id)"
           >
-            {{ category.label }}
+            <span>{{ category.label }}</span>
+            <span
+              class="rounded px-1 py-0.2 font-mono text-[11px]"
+              :class="
+                selectedCategoryId === category.id
+                  ? 'bg-white/20 text-white'
+                  : 'bg-(--bg-subtle) text-(--ink-muted)'
+              "
+            >
+              {{ facetCounts.categories[category.id] ?? 0 }}
+            </span>
           </button>
         </div>
       </div>
 
-      <div class="filter-group" role="group" aria-label="Filtrer par Tag">
-        <span class="filter-group__label">Tag</span>
-        <div class="filter-pills">
+      <div role="group" aria-label="Filtrer par Tag">
+        <span class="block text-xs font-semibold text-(--ink-muted)">
+          Tag
+        </span>
+        <div class="mt-1.5 flex flex-wrap gap-1.5">
           <button
             v-for="tag in tags"
             :key="tag.id"
             type="button"
-            class="filter-pill filter-pill--tag"
-            :class="{ 'is-active': selectedTagIds.includes(tag.id) }"
+            class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+            :class="
+              selectedTagIds.includes(tag.id)
+                ? 'border-(--accent) bg-(--accent) text-white'
+                : 'border-(--border-subtle) bg-(--bg-page) text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary)'
+            "
             :aria-pressed="selectedTagIds.includes(tag.id)"
             :data-tag="tag.id"
             @click="emit('toggleTag', tag.id)"
           >
-            {{ tag.label }}
+            <span>{{ tag.label }}</span>
+            <span
+              class="rounded px-1 py-0.2 font-mono text-[11px]"
+              :class="
+                selectedTagIds.includes(tag.id)
+                  ? 'bg-white/20 text-white'
+                  : 'bg-(--bg-subtle) text-(--ink-muted)'
+              "
+            >
+              {{ facetCounts.tags[tag.id] ?? 0 }}
+            </span>
           </button>
         </div>
       </div>
     </div>
 
-    <div class="results-bar">
-      <p class="results-bar__count" aria-live="polite">
+    <div
+      class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-(--border-subtle) pt-3"
+    >
+      <p class="text-xs text-(--ink-secondary)" aria-live="polite">
         <template v-if="hasActiveFilters">
-          <strong>{{ matchedCount }}</strong>
+          <strong class="font-semibold text-(--ink-primary)">{{
+            matchedCount
+          }}</strong>
           {{ matchedCount > 1 ? "Prompts" : "Prompt" }} sur {{ totalCount }}
         </template>
         <template v-else>
-          <strong>{{ totalCount }}</strong>
+          <strong class="font-semibold text-(--ink-primary)">{{
+            totalCount
+          }}</strong>
           {{ totalCount > 1 ? "Prompts" : "Prompt" }}
         </template>
       </p>
 
-      <button
-        v-if="hasActiveFilters"
-        type="button"
-        class="reset-button"
-        @click="emit('reset')"
-      >
-        Réinitialiser les filtres
-      </button>
+      <div class="flex items-center gap-3">
+        <p class="hidden text-xs text-(--ink-muted) md:block">
+          <kbd class="rounded border border-(--border-subtle) px-1 py-0.5 text-[11px]">↑</kbd>
+          <kbd class="ml-0.5 rounded border border-(--border-subtle) px-1 py-0.5 text-[11px]">↓</kbd>
+          naviguer
+          <kbd class="ml-2 rounded border border-(--border-subtle) px-1 py-0.5 text-[11px]">↵</kbd>
+          copier ou remplir
+        </p>
+
+        <button
+          v-if="hasActiveFilters"
+          type="button"
+          class="rounded-md border border-(--border-subtle) bg-(--bg-page) px-2.5 py-1 text-xs font-medium text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary) cursor-pointer"
+          @click="emit('reset')"
+        >
+          Réinitialiser les filtres
+        </button>
+      </div>
     </div>
   </section>
 </template>
