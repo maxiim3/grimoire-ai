@@ -3,7 +3,13 @@ import raycastConfig from "@raycast/eslint-config";
 
 export default defineConfig([
   {
-    ignores: ["dist/**", "coverage/**", "node_modules/**", "raycast-env.d.ts"],
+    ignores: [
+      "dist/**",
+      "coverage/**",
+      "node_modules/**",
+      "raycast-env.d.ts",
+      "web/**",
+    ],
   },
   ...raycastConfig,
   {
