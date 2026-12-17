@@ -19,4 +19,19 @@ describe("Repository guardrails", () => {
     );
     expect(workspaceYaml).not.toContain("set this to true or false");
   });
+
+  it("keeps shared search synonyms and field scanner definitions inside core/", async () => {
+    const forbiddenDuplicates = [
+      path.join(REPO_ROOT, "src/domain/search.ts"),
+      path.join(REPO_ROOT, "src/domain/fields.ts"),
+      path.join(REPO_ROOT, "web/app/application/catalog-engine.ts"),
+      path.join(REPO_ROOT, "web/app/utils/fields.ts"),
+    ];
+
+    for (const filePath of forbiddenDuplicates) {
+      const content = await readFile(filePath, "utf8");
+      expect(content).not.toContain("const SEMANTIC_SYNONYM_CLUSTERS");
+      expect(content).not.toContain("const STICKY_FIELD_PATTERN");
+    }
+  });
 });

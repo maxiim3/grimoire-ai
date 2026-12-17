@@ -152,7 +152,9 @@ const BENCH_QUERIES = [
 ];
 
 async function runBenchmark(promptCount: number): Promise<number> {
-  const store = createInMemoryArtifactStore(createSyntheticDataset(promptCount));
+  const store = createInMemoryArtifactStore(
+    createSyntheticDataset(promptCount),
+  );
   const engine = createCatalogEngine({ store });
 
   // Warmup: load index once + JIT warm queries
@@ -179,13 +181,38 @@ async function runBenchmark(promptCount: number): Promise<number> {
 describe("CatalogEngine — scale benchmark (1k & 10k Prompts)", () => {
   it("averages well under 16 ms/query on 1,000 synthetic Prompts", async () => {
     const avgMs = await runBenchmark(1_000);
-    console.info(`[bench] 1,000 Prompts avg query time: ${avgMs.toFixed(2)} ms`);
+    console.info(
+      `[bench] 1,000 Prompts avg query time: ${avgMs.toFixed(2)} ms`,
+    );
     expect(avgMs).toBeLessThan(16);
   });
 
   it("averages under 16 ms/query on 10,000 synthetic Prompts", async () => {
     const avgMs = await runBenchmark(10_000);
-    console.info(`[bench] 10,000 Prompts avg query time: ${avgMs.toFixed(2)} ms`);
+    console.info(
+      `[bench] 10,000 Prompts avg query time: ${avgMs.toFixed(2)} ms`,
+    );
+    expect(avgMs).toBeLessThan(16);
+  });
+
+  it("stays under 16 ms on worst-case zero-match typo query across 10,000 Prompts", async () => {
+    const store = createInMemoryArtifactStore(createSyntheticDataset(10_000));
+    const engine = createCatalogEngine({ store });
+
+    // Warmup index + search docs
+    await engine.query({ query: "audit" });
+    await engine.query({ query: "zzzzzz" });
+
+    const iterations = 3;
+    const start = performance.now();
+    for (let i = 0; i < iterations; i++) {
+      const page = await engine.query({ query: "zzzzzz" });
+      expect(page.total).toBe(0);
+    }
+    const avgMs = (performance.now() - start) / iterations;
+    console.info(
+      `[bench] 10,000 Prompts worst-case zero-match typo query: ${avgMs.toFixed(2)} ms`,
+    );
     expect(avgMs).toBeLessThan(16);
   });
 });

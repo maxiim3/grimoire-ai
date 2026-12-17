@@ -1,3 +1,10 @@
+import { normalizeQueryTokens as coreNormalizeQueryTokens } from "../../../core/normalize";
+import {
+  prepareQueryTokens,
+  prepareSearchDocument,
+  scorePreparedDocument,
+  type PreparedSearchDocument,
+} from "../../../core/search";
 import type {
   CatalogCategoryRecord,
   CatalogIndex,
@@ -6,7 +13,6 @@ import type {
   PromptDocument,
   PromptSummary,
 } from "../domain/catalog-schema";
-import { normalizeSearchText } from "../domain/normalize";
 import {
   ArtifactStoreError,
   type ArtifactStore,
@@ -76,11 +82,23 @@ interface PreparedPromptEntry {
   readonly categoryId: string;
   readonly tagIdSet: ReadonlySet<string>;
   readonly tagIds: readonly string[];
-  readonly searchText: string;
-  readonly titleNorm: string;
-  contextTagsNorm: readonly string[] | null;
-  usageNoteNorm: string | null;
-  tagsFieldsNorm: string | null;
+  searchDoc: PreparedSearchDocument | null;
+}
+
+function getSearchDoc(entry: PreparedPromptEntry): PreparedSearchDocument {
+  if (entry.searchDoc === null) {
+    entry.searchDoc = prepareSearchDocument({
+      title: entry.summary.title,
+      usageNote: entry.summary.usageNote,
+      categoryId: entry.view.category.id,
+      categoryLabel: entry.view.category.label,
+      tagIds: entry.tagIds,
+      tagLabels: entry.view.tags.map((tag) => tag.label),
+      contextTags: entry.summary.contextTags,
+      fields: entry.summary.fields,
+    });
+  }
+  return entry.searchDoc;
 }
 
 interface LoadedCatalogState {
@@ -98,11 +116,7 @@ const UNKNOWN_CATEGORY: CatalogCategoryRecord = {
 };
 
 export function normalizeQueryTokens(rawQuery: string): readonly string[] {
-  const normalized = normalizeSearchText(rawQuery);
-  if (normalized.length === 0) {
-    return [];
-  }
-  return normalized.split(" ");
+  return coreNormalizeQueryTokens(rawQuery);
 }
 
 export function isValidPromptId(id: string): boolean {
@@ -124,77 +138,6 @@ function clampLimit(limit: number | undefined): number {
     return DEFAULT_PAGE_LIMIT;
   }
   return Math.min(limit, MAX_PAGE_LIMIT);
-}
-
-function getContextTagsNorm(entry: PreparedPromptEntry): readonly string[] {
-  if (entry.contextTagsNorm === null) {
-    entry.contextTagsNorm = entry.summary.contextTags.map((tag) =>
-      normalizeSearchText(tag),
-    );
-  }
-  return entry.contextTagsNorm;
-}
-
-function getUsageNoteNorm(entry: PreparedPromptEntry): string {
-  if (entry.usageNoteNorm === null) {
-    entry.usageNoteNorm = normalizeSearchText(entry.summary.usageNote);
-  }
-  return entry.usageNoteNorm;
-}
-
-function getTagsFieldsNorm(entry: PreparedPromptEntry): string {
-  if (entry.tagsFieldsNorm === null) {
-    const parts: string[] = [];
-    for (let i = 0; i < entry.view.tags.length; i++) {
-      const tag = entry.view.tags[i]!;
-      parts.push(tag.id, tag.label);
-    }
-    for (let i = 0; i < entry.summary.fields.length; i++) {
-      parts.push(entry.summary.fields[i]!);
-    }
-    entry.tagsFieldsNorm = normalizeSearchText(parts.join(" "));
-  }
-  return entry.tagsFieldsNorm;
-}
-
-function scoreEntry(
-  entry: PreparedPromptEntry,
-  tokens: readonly string[],
-): number {
-  let score = 0;
-  for (let t = 0; t < tokens.length; t++) {
-    const token = tokens[t]!;
-    let tokenBest = 0;
-
-    if (entry.titleNorm.includes(token)) {
-      tokenBest = entry.titleNorm.startsWith(token) ? 120 : 100;
-    }
-
-    if (tokenBest < 100) {
-      const contextTagsNorm = getContextTagsNorm(entry);
-      for (let c = 0; c < contextTagsNorm.length; c++) {
-        const ctx = contextTagsNorm[c]!;
-        if (ctx === token) {
-          tokenBest = Math.max(tokenBest, 60);
-          break;
-        }
-        if (ctx.includes(token)) {
-          tokenBest = Math.max(tokenBest, 50);
-        }
-      }
-    }
-
-    if (tokenBest < 50 && getUsageNoteNorm(entry).includes(token)) {
-      tokenBest = 20;
-    }
-
-    if (tokenBest < 20 && getTagsFieldsNorm(entry).includes(token)) {
-      tokenBest = 5;
-    }
-
-    score += tokenBest;
-  }
-  return score;
 }
 
 export function preparePromptCopy(
@@ -320,11 +263,7 @@ export class CatalogEngine {
         categoryId: category.id,
         tagIdSet: new Set(tagIds),
         tagIds,
-        searchText: summary.searchText,
-        titleNorm: summary.searchTitle,
-        contextTagsNorm: null,
-        usageNoteNorm: null,
-        tagsFieldsNorm: null,
+        searchDoc: null,
       };
 
       entries[i] = entry;
@@ -349,8 +288,8 @@ export class CatalogEngine {
 
   async query(criteria: QueryCriteria = {}): Promise<QueryPage> {
     const state = await this.ensureLoaded();
-    const tokens = normalizeQueryTokens(criteria.query ?? "");
-    const hasTokens = tokens.length > 0;
+    const preparedTokens = prepareQueryTokens(criteria.query ?? "");
+    const hasTokens = preparedTokens.length > 0;
     const categoryId = criteria.categoryId ?? null;
     const activeTagIds = (criteria.tagIds ?? []).filter((id) => id.length > 0);
     const hasActiveTags = activeTagIds.length > 0;
@@ -374,16 +313,11 @@ export class CatalogEngine {
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i]!;
 
-      // 1. Text search check (uses pre-normalized searchText, zero NFD!)
+      // 1. Text search check via shared core engine (direct + synonyms + typo fallback)
+      let entryScore = 0;
       if (hasTokens) {
-        let allTokensMatch = true;
-        for (let t = 0; t < tokens.length; t++) {
-          if (!entry.searchText.includes(tokens[t]!)) {
-            allTokensMatch = false;
-            break;
-          }
-        }
-        if (!allTokensMatch) {
+        entryScore = scorePreparedDocument(getSearchDoc(entry), preparedTokens);
+        if (entryScore === 0) {
           continue;
         }
       }
@@ -423,7 +357,7 @@ export class CatalogEngine {
 
       matched.push(entry);
       if (hasTokens) {
-        scores.push(scoreEntry(entry, tokens));
+        scores.push(entryScore);
       }
     }
 

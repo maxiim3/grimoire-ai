@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "~": fileURLToPath(new URL("./app", import.meta.url)),
+      "@grimoire/core": fileURLToPath(new URL("../core", import.meta.url)),
       vue: vueEntry,
     },
   },

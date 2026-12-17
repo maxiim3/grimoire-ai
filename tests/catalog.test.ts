@@ -168,9 +168,9 @@ Contenu.
 `,
     });
 
-    await expect(
-      loadCatalog(new FilesystemCatalogSource(dir)),
-    ).rejects.toThrow(/Category inconnue/);
+    await expect(loadCatalog(new FilesystemCatalogSource(dir))).rejects.toThrow(
+      /Category inconnue/,
+    );
   });
 
   it("rejects a tag outside the closed set defined in config.json", async () => {
@@ -186,9 +186,9 @@ Contenu.
 `,
     });
 
-    await expect(
-      loadCatalog(new FilesystemCatalogSource(dir)),
-    ).rejects.toThrow(/Tag inconnu/);
+    await expect(loadCatalog(new FilesystemCatalogSource(dir))).rejects.toThrow(
+      /Tag inconnu/,
+    );
   });
 
   it("rejects an empty usageNote", async () => {
@@ -202,14 +202,14 @@ Contenu.
 `,
     });
 
-    await expect(
-      loadCatalog(new FilesystemCatalogSource(dir)),
-    ).rejects.toThrow(/usageNote/);
+    await expect(loadCatalog(new FilesystemCatalogSource(dir))).rejects.toThrow(
+      /usageNote/,
+    );
   });
 });
 
 describe("Catalog search", () => {
-  it("filters prompts by title, usageNote, category label, tags, contextTags, and content with multi-word AND matching (case and accent insensitive)", async () => {
+  it("filters prompts by title, usageNote, category label, tags, and contextTags (excluding rawContent for Web parity) with multi-word AND matching", async () => {
     const dir = await createTempCatalogDir(VALID_CONFIG, {
       "diagnostic-bug.md": `---
 title: "Diagnostic de bug"
@@ -255,9 +255,10 @@ Signale les régressions et cas limites.
     expect(
       searchCatalogPrompts(catalog, "stack trace").map((p) => p.id),
     ).toEqual(["diagnostic-bug"]);
+    // rawContent-only terms are excluded for strict Raycast/Web parity
     expect(
       searchCatalogPrompts(catalog, "regressions").map((p) => p.id),
-    ).toEqual(["revue-code"]);
+    ).toEqual([]);
     expect(
       searchCatalogPrompts(catalog, "sans-modif").map((p) => p.id),
     ).toEqual(["diagnostic-bug"]);
@@ -432,9 +433,10 @@ Pense à revoir le texte avant envoi.
     const catalog = await loadCatalog(new FilesystemCatalogSource(dir));
 
     // Semantic synonym expansion: "revoir" -> review / relecture / pull-request
+    // Body-only prompt ("mention-body") is excluded for strict Raycast/Web parity
     const revoirIds = searchCatalogPrompts(catalog, "revoir").map((p) => p.id);
     expect(revoirIds).toContain("revue-code");
-    expect(revoirIds).toContain("mention-body");
+    expect(revoirIds).not.toContain("mention-body");
 
     // Semantic synonym expansion: "plante" -> crash / bug
     expect(searchCatalogPrompts(catalog, "plante").map((p) => p.id)).toEqual([
@@ -710,4 +712,3 @@ Analyse {{fichier}}, reproduis {{erreur}} et vérifie {{contexte}} dans {{fichie
     expect(findMalformedFieldTokens(cleanWithCodeExamples)).toEqual([]);
   });
 });
-

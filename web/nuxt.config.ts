@@ -51,6 +51,9 @@ const STATIC_CONTENT_SECURITY_POLICY = [
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
+  alias: {
+    "@grimoire/core": fileURLToPath(new URL("../core", import.meta.url)),
+  },
   modules: ["@vite-pwa/nuxt"],
   css: ["~/assets/css/main.css"],
   vite: {
