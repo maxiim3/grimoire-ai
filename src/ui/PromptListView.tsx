@@ -153,19 +153,29 @@ export function PromptListView({
         actions={
           <ActionPanel>
             {fields.length > 0 ? (
-              <Action.Push
-                title="Remplir les champs"
-                icon={Icon.TextInput}
-                target={
-                  <PromptFieldForm
-                    prompt={prompt}
-                    fields={fields}
-                    onSubmitPrompt={async () => {
-                      await visitItem(prompt);
-                    }}
-                  />
-                }
-              />
+              <>
+                <Action.Push
+                  title="Remplir les champs"
+                  icon={Icon.TextInput}
+                  target={
+                    <PromptFieldForm
+                      prompt={prompt}
+                      fields={fields}
+                      onSubmitPrompt={async () => {
+                        await visitItem(prompt);
+                      }}
+                    />
+                  }
+                />
+                <Action.CopyToClipboard
+                  title="Copier le prompt brut"
+                  content={prompt.content}
+                  shortcut={Keyboard.Shortcut.Common.Copy}
+                  onCopy={() => {
+                    void visitItem(prompt);
+                  }}
+                />
+              </>
             ) : (
               <>
                 <Action.Paste
