@@ -13,13 +13,18 @@ const props = defineProps<{
   matchedCount: number;
   totalCount: number;
   hasActiveFilters: boolean;
+  favoritesOnly?: boolean;
+  favoriteCount?: number;
+  hasFrecency?: boolean;
 }>();
 
 const emit = defineEmits<{
   "update:query": [value: string];
   "update:selectedCategoryId": [value: string | null];
   toggleTag: [tagId: string];
+  toggleFavoritesOnly: [];
   reset: [];
+  resetRanking: [];
 }>();
 
 const searchInputRef = ref<HTMLInputElement | null>(null);
@@ -122,6 +127,47 @@ defineExpose({
     </div>
 
     <div class="mt-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+          :class="
+            favoritesOnly
+              ? 'border-amber-500 bg-amber-500 text-white'
+              : 'border-(--border-subtle) bg-(--bg-page) text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary)'
+          "
+          :aria-pressed="Boolean(favoritesOnly)"
+          @click="emit('toggleFavoritesOnly')"
+        >
+          <svg
+            class="h-3.5 w-3.5"
+            viewBox="0 0 24 24"
+            :fill="favoritesOnly ? 'currentColor' : 'none'"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polygon
+              points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+            />
+          </svg>
+          <span>Favoris</span>
+          <span
+            v-if="favoriteCount && favoriteCount > 0"
+            class="rounded px-1 py-0.2 font-mono text-[11px]"
+            :class="
+              favoritesOnly
+                ? 'bg-white/20 text-white'
+                : 'bg-(--bg-subtle) text-(--ink-muted)'
+            "
+          >
+            {{ favoriteCount }}
+          </span>
+        </button>
+      </div>
+
       <div role="group" aria-label="Filtrer par Category">
         <span class="block text-xs font-semibold text-(--ink-muted)">
           Category
@@ -231,6 +277,15 @@ defineExpose({
           <kbd class="ml-2 rounded border border-(--border-subtle) px-1 py-0.5 text-[11px]">↵</kbd>
           copier ou remplir
         </p>
+
+        <button
+          v-if="hasFrecency"
+          type="button"
+          class="rounded-md border border-(--border-subtle) bg-(--bg-page) px-2.5 py-1 text-xs font-medium text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary) cursor-pointer"
+          @click="emit('resetRanking')"
+        >
+          Réinitialiser le classement
+        </button>
 
         <button
           v-if="hasActiveFilters"

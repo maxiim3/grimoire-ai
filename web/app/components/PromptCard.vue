@@ -7,12 +7,14 @@ const props = defineProps<{
   prompt: PromptSummaryView;
   isSelected?: boolean;
   isCopied?: boolean;
+  isFavorite?: boolean;
 }>();
 
 const emit = defineEmits<{
   select: [promptId: string];
   copy: [prompt: PromptSummaryView];
   openFields: [prompt: PromptSummaryView];
+  toggleFavorite: [promptId: string];
 }>();
 
 const promptRoute = computed(() => getPromptRoute(props.prompt.id));
@@ -59,20 +61,55 @@ function onCardClick(event: MouseEvent): void {
           {{ prompt.category.label }}
         </span>
 
-        <ul
-          v-if="prompt.tags.length > 0"
-          class="flex flex-wrap items-center gap-1.5"
-          aria-label="Tags"
-        >
-          <li
-            v-for="tag in prompt.tags"
-            :key="tag.id"
-            class="inline-flex items-center rounded-md border border-(--border-subtle) bg-(--bg-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-secondary)"
-            :data-tag="tag.id"
+        <div class="flex flex-wrap items-center gap-1.5">
+          <ul
+            v-if="prompt.tags.length > 0"
+            class="flex flex-wrap items-center gap-1.5"
+            aria-label="Tags"
           >
-            {{ tag.label }}
-          </li>
-        </ul>
+            <li
+              v-for="tag in prompt.tags"
+              :key="tag.id"
+              class="inline-flex items-center rounded-md border border-(--border-subtle) bg-(--bg-subtle) px-2 py-0.5 text-xs font-medium text-(--ink-secondary)"
+              :data-tag="tag.id"
+            >
+              {{ tag.label }}
+            </li>
+          </ul>
+
+          <button
+            type="button"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors cursor-pointer"
+            :class="
+              isFavorite
+                ? 'border-amber-400/60 bg-amber-50 text-amber-500 dark:border-amber-400/40 dark:bg-amber-950/40 dark:text-amber-400'
+                : 'border-(--border-subtle) bg-(--bg-page) text-(--ink-muted) hover:border-(--border-strong) hover:text-(--ink-primary)'
+            "
+            :aria-pressed="Boolean(isFavorite)"
+            :aria-label="
+              isFavorite
+                ? `Retirer le Prompt ${prompt.title} des favoris`
+                : `Ajouter le Prompt ${prompt.title} aux favoris`
+            "
+            :title="isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'"
+            @click.stop="emit('toggleFavorite', prompt.id)"
+          >
+            <svg
+              class="h-3.5 w-3.5"
+              viewBox="0 0 24 24"
+              :fill="isFavorite ? 'currentColor' : 'none'"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polygon
+                points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+              />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <h2
