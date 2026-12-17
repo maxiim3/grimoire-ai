@@ -3,7 +3,10 @@ import {
   normalizeQueryTokens,
   tokenizeWords,
 } from "./normalize";
-import { SYNONYM_LOOKUP } from "./synonyms";
+import {
+  computeSynonymClusterMask,
+  SYNONYM_CLUSTER_BIT_BY_TERM,
+} from "./synonyms";
 
 export interface SearchablePromptInput {
   readonly title: string;
@@ -21,17 +24,26 @@ export interface PreparedWeightedField {
   readonly words: readonly string[];
   readonly longWords: readonly string[];
   readonly weight: number;
+  readonly synonymMask: number;
+  readonly longWordLenMask: number;
 }
 
 export interface PreparedSearchDocument {
   readonly fields: readonly PreparedWeightedField[];
   readonly combinedText: string;
+  readonly synonymMask: number;
+  readonly longWordLenMask: number;
 }
 
 export interface PreparedQueryToken {
   readonly token: string;
-  readonly synonyms: readonly string[] | undefined;
+  readonly clusterBit: number;
   readonly allowTypo: boolean;
+  readonly typoLenMask: number;
+}
+
+function lengthBit(len: number): number {
+  return 1 << (len >= 31 ? 31 : len);
 }
 
 /**
@@ -78,7 +90,8 @@ export function isWithinEditDistanceOne(a: string, b: string): boolean {
 }
 
 /**
- * Precomputes normalized weighted fields for a Prompt once at load time.
+ * Precomputes normalized weighted fields (grouped by weight tier for O(1) scans)
+ * and synonym/length bitmasks for a Prompt once at load time.
  * Excludes rawContent intentionally for strict Raycast/Web parity and 10k-Prompt scale.
  *
  * Weights: title (6), contextTags (5), usageNote and Category (4), Tags (3), Fields (2).
@@ -88,57 +101,74 @@ export function prepareSearchDocument(
 ): PreparedSearchDocument {
   const fields: PreparedWeightedField[] = [];
   const textParts: string[] = [];
+  let docSynonymMask = 0;
+  let docLongWordLenMask = 0;
 
-  const push = (raw: string | undefined, weight: number): void => {
-    if (!raw) {
+  const pushGroup = (
+    raws: readonly (string | undefined)[],
+    weight: number,
+  ): void => {
+    const parts: string[] = [];
+    for (let i = 0; i < raws.length; i++) {
+      const raw = raws[i];
+      if (!raw) {
+        continue;
+      }
+      const norm = normalizeForSearch(raw).trim();
+      if (norm.length > 0) {
+        parts.push(norm);
+      }
+    }
+    if (parts.length === 0) {
       return;
     }
-    const text = normalizeForSearch(raw).trim();
-    if (text.length === 0) {
-      return;
-    }
+    const text = parts.join(" ");
     const words = tokenizeWords(text);
     const longWords: string[] = [];
+    let fieldLongWordLenMask = 0;
     for (let i = 0; i < words.length; i++) {
       const word = words[i]!;
       if (word.length >= 5) {
         longWords.push(word);
+        fieldLongWordLenMask |= lengthBit(word.length);
       }
     }
-    fields.push({ text, words, longWords, weight });
+    const fieldSynonymMask = computeSynonymClusterMask(words);
+    docSynonymMask |= fieldSynonymMask;
+    docLongWordLenMask |= fieldLongWordLenMask;
+
+    fields.push({
+      text,
+      words,
+      longWords,
+      weight,
+      synonymMask: fieldSynonymMask,
+      longWordLenMask: fieldLongWordLenMask,
+    });
     textParts.push(text);
   };
 
-  push(input.title, 6);
-  for (let i = 0; i < input.contextTags.length; i++) {
-    push(input.contextTags[i], 5);
-  }
-  push(input.usageNote, 4);
-  push(input.categoryId, 4);
-  push(input.categoryLabel, 4);
-
-  for (let i = 0; i < input.tagIds.length; i++) {
-    push(input.tagIds[i], 3);
-  }
-  if (input.tagLabels) {
-    for (let i = 0; i < input.tagLabels.length; i++) {
-      push(input.tagLabels[i], 3);
-    }
-  }
-  if (input.fields) {
-    for (let i = 0; i < input.fields.length; i++) {
-      push(input.fields[i], 2);
-    }
+  pushGroup([input.title], 6);
+  pushGroup(input.contextTags, 5);
+  pushGroup([input.usageNote, input.categoryId, input.categoryLabel], 4);
+  pushGroup(
+    input.tagLabels ? [...input.tagIds, ...input.tagLabels] : input.tagIds,
+    3,
+  );
+  if (input.fields && input.fields.length > 0) {
+    pushGroup(input.fields, 2);
   }
 
   return {
     fields,
     combinedText: textParts.join(" "),
+    synonymMask: docSynonymMask,
+    longWordLenMask: docLongWordLenMask,
   };
 }
 
 /**
- * Prepares query tokens once per search invocation, resolving synonym lists O(1).
+ * Prepares query tokens once per search invocation, resolving synonym cluster bitmasks O(1).
  */
 export function prepareQueryTokens(
   rawQuery: string,
@@ -147,10 +177,15 @@ export function prepareQueryTokens(
   const prepared = new Array<PreparedQueryToken>(tokens.length);
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!;
+    const len = token.length;
+    const allowTypo = len >= 5;
     prepared[i] = {
       token,
-      synonyms: SYNONYM_LOOKUP.get(token),
-      allowTypo: token.length >= 5,
+      clusterBit: SYNONYM_CLUSTER_BIT_BY_TERM.get(token) ?? 0,
+      allowTypo,
+      typoLenMask: allowTypo
+        ? lengthBit(len - 1) | lengthBit(len) | lengthBit(len + 1)
+        : 0,
     };
   }
   return prepared;
@@ -167,49 +202,32 @@ export function scorePreparedToken(
   queryToken: PreparedQueryToken,
   doc: PreparedSearchDocument,
 ): number {
-  const { token, synonyms, allowTypo } = queryToken;
+  const { token, clusterBit, allowTypo, typoLenMask } = queryToken;
   const fields = doc.fields;
   let bestScore = 0;
 
-  // 1. Direct substring match (fast path via combinedText check)
+  // 1. Direct substring match (fast path via combinedText check; fields ordered by weight DESC)
   if (doc.combinedText.includes(token)) {
     for (let f = 0; f < fields.length; f++) {
       const field = fields[f]!;
       if (field.text.includes(token)) {
-        const candidate = field.weight * 10;
-        if (candidate > bestScore) {
-          bestScore = candidate;
-        }
+        bestScore = field.weight * 10;
+        break;
       }
     }
   }
 
-  // 2. Semantic synonym expansion match (word-boundary aware)
-  if (synonyms) {
-    for (let s = 0; s < synonyms.length; s++) {
-      const synonym = synonyms[s]!;
-      if (!doc.combinedText.includes(synonym)) {
-        continue;
+  // 2. Semantic synonym expansion match via precomputed cluster bitmask (O(1))
+  if (clusterBit !== 0 && (doc.synonymMask & clusterBit) !== 0) {
+    for (let f = 0; f < fields.length; f++) {
+      const field = fields[f]!;
+      const candidate = field.weight * 7;
+      if (candidate <= bestScore) {
+        break;
       }
-      const shortSynonym = synonym.length < 4;
-      for (let f = 0; f < fields.length; f++) {
-        const field = fields[f]!;
-        const candidate = field.weight * 7;
-        if (candidate <= bestScore) {
-          continue;
-        }
-        const words = field.words;
-        let matched = false;
-        for (let w = 0; w < words.length; w++) {
-          const word = words[w]!;
-          if (shortSynonym ? word === synonym : word.startsWith(synonym)) {
-            matched = true;
-            break;
-          }
-        }
-        if (matched) {
-          bestScore = candidate;
-        }
+      if ((field.synonymMask & clusterBit) !== 0) {
+        bestScore = candidate;
+        break;
       }
     }
   }
@@ -218,12 +236,15 @@ export function scorePreparedToken(
     return bestScore;
   }
 
-  // 3. Typo tolerance (Levenshtein distance <= 1 on words >= 5 chars)
+  // 3. Typo tolerance (Levenshtein distance <= 1 on words >= 5 chars, length-bitmask guarded)
+  if ((doc.longWordLenMask & typoLenMask) === 0) {
+    return 0;
+  }
+
   const tokenLen = token.length;
   for (let f = 0; f < fields.length; f++) {
     const field = fields[f]!;
-    const candidate = field.weight * 4;
-    if (candidate <= bestScore) {
+    if ((field.longWordLenMask & typoLenMask) === 0) {
       continue;
     }
     const longWords = field.longWords;
@@ -231,13 +252,12 @@ export function scorePreparedToken(
       const word = longWords[w]!;
       const diff = word.length - tokenLen;
       if (diff >= -1 && diff <= 1 && isWithinEditDistanceOne(token, word)) {
-        bestScore = candidate;
-        break;
+        return field.weight * 4;
       }
     }
   }
 
-  return bestScore;
+  return 0;
 }
 
 /**

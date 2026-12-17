@@ -137,13 +137,15 @@ export const SEMANTIC_SYNONYM_CLUSTERS: readonly (readonly string[])[] = [
   ],
 ];
 
+export const NORMALIZED_SYNONYM_CLUSTERS: readonly (readonly string[])[] =
+  SEMANTIC_SYNONYM_CLUSTERS.map((cluster) => cluster.map(normalizeForSearch));
+
 /**
  * Precomputed bidirectional lookup from each normalized term to its semantic peers.
  */
 export const SYNONYM_LOOKUP: ReadonlyMap<string, readonly string[]> = (() => {
   const map = new Map<string, Set<string>>();
-  for (const cluster of SEMANTIC_SYNONYM_CLUSTERS) {
-    const normalizedCluster = cluster.map(normalizeForSearch);
+  for (const normalizedCluster of NORMALIZED_SYNONYM_CLUSTERS) {
     for (const term of normalizedCluster) {
       let group = map.get(term);
       if (!group) {
@@ -159,3 +161,48 @@ export const SYNONYM_LOOKUP: ReadonlyMap<string, readonly string[]> = (() => {
   }
   return new Map([...map.entries()].map(([k, v]) => [k, [...v]]));
 })();
+
+/**
+ * Precomputed cluster bitmask per normalized synonym term for O(1) runtime matching.
+ */
+export const SYNONYM_CLUSTER_BIT_BY_TERM: ReadonlyMap<string, number> = (() => {
+  const map = new Map<string, number>();
+  for (let i = 0; i < NORMALIZED_SYNONYM_CLUSTERS.length; i++) {
+    const bit = 1 << i;
+    for (const term of NORMALIZED_SYNONYM_CLUSTERS[i]!) {
+      map.set(term, (map.get(term) ?? 0) | bit);
+    }
+  }
+  return map;
+})();
+
+/**
+ * Computes the bitmask of synonym clusters matched by a word list (word-boundary aware).
+ */
+export function computeSynonymClusterMask(words: readonly string[]): number {
+  let mask = 0;
+  for (let w = 0; w < words.length; w++) {
+    const word = words[w]!;
+    const exactBit = SYNONYM_CLUSTER_BIT_BY_TERM.get(word);
+    if (exactBit !== undefined) {
+      mask |= exactBit;
+    }
+    if (word.length >= 4) {
+      for (let c = 0; c < NORMALIZED_SYNONYM_CLUSTERS.length; c++) {
+        const bit = 1 << c;
+        if ((mask & bit) !== 0) {
+          continue;
+        }
+        const cluster = NORMALIZED_SYNONYM_CLUSTERS[c]!;
+        for (let t = 0; t < cluster.length; t++) {
+          const term = cluster[t]!;
+          if (term.length >= 4 && word.startsWith(term)) {
+            mask |= bit;
+            break;
+          }
+        }
+      }
+    }
+  }
+  return mask;
+}
