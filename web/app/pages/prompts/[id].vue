@@ -44,6 +44,13 @@ useHead(() => ({
 }));
 
 const {
+  hydrate: hydratePersonalState,
+  isFavorite,
+  toggleFavorite,
+  recordCopy,
+} = usePersonalState();
+
+const {
   fieldValues,
   hasFilledFields,
   unfilledFields,
@@ -53,7 +60,13 @@ const {
   applyFieldValues,
   clearFieldValues,
   copyPrompt,
-} = usePromptCopy(prompt);
+} = usePromptCopy(prompt, {
+  onCopied: (id) => recordCopy(id),
+});
+
+const isCurrentFavorite = computed(() =>
+  prompt.value ? isFavorite(prompt.value.id) : false,
+);
 
 const unfilledNotice = computed(() =>
   formatUnfilledFieldsNotice(unfilledFields.value.length),
@@ -67,6 +80,7 @@ function handleKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
+  hydratePersonalState();
   if (typeof window !== "undefined") {
     if (window.location.hash.length > 0) {
       const parsed = parseCatalogUrl({ hash: window.location.hash });
@@ -219,6 +233,39 @@ function fieldInputId(fieldName: string): string {
               >
                 ⌘↵
               </kbd>
+            </button>
+
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer"
+              :class="
+                isCurrentFavorite
+                  ? 'border-amber-400/60 bg-amber-50 text-amber-700 dark:border-amber-400/40 dark:bg-amber-950/40 dark:text-amber-300'
+                  : 'border-(--border-strong) bg-(--bg-page) text-(--ink-secondary) hover:border-(--accent) hover:text-(--ink-primary)'
+              "
+              :aria-pressed="isCurrentFavorite"
+              :aria-label="
+                isCurrentFavorite
+                  ? `Retirer le Prompt ${prompt.title} des favoris`
+                  : `Ajouter le Prompt ${prompt.title} aux favoris`
+              "
+              @click="toggleFavorite(prompt.id)"
+            >
+              <svg
+                class="h-4 w-4 shrink-0"
+                viewBox="0 0 24 24"
+                :fill="isCurrentFavorite ? 'currentColor' : 'none'"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polygon
+                  points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+                />
+              </svg>
+              <span>{{ isCurrentFavorite ? "Favori" : "Ajouter aux favoris" }}</span>
             </button>
 
             <span

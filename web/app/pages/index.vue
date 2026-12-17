@@ -31,6 +31,17 @@ const COPY_FEEDBACK_MS = 1800;
 const route = useRoute();
 const engine = useCatalogEngine();
 const clipboard = createBrowserClipboardAdapter();
+const {
+  favoriteIds,
+  frecency,
+  favoriteCount,
+  hasFrecency,
+  hydrate: hydratePersonalState,
+  isFavorite,
+  toggleFavorite,
+  recordCopy,
+  resetRanking,
+} = usePersonalState();
 
 const initialUrlState = parseCatalogUrl(route.fullPath);
 const filters = ref<CatalogFilterState>({
@@ -38,6 +49,7 @@ const filters = ref<CatalogFilterState>({
   categoryId: initialUrlState.categoryId,
   tagIds: [...initialUrlState.tagIds],
 });
+const favoritesOnly = ref(false);
 const urlFieldPrefills = ref<Readonly<Record<string, string>>>(
   initialUrlState.fields,
 );
@@ -60,7 +72,9 @@ const facetCounts = ref<FacetCounts>(
 const nextCursor = ref<string | null>(initialPage.value?.nextCursor ?? null);
 const categories = computed(() => initialPage.value?.categories ?? []);
 const tags = computed(() => initialPage.value?.tags ?? []);
-const isFiltered = computed(() => hasActiveFilters(filters.value));
+const isFiltered = computed(
+  () => hasActiveFilters(filters.value) || favoritesOnly.value,
+);
 const isLoadingMore = ref(false);
 
 const filtersRef = ref<{
@@ -106,6 +120,7 @@ async function copyPromptDirectly(prompt: PromptSummaryView): Promise<void> {
     const prepared = preparePromptCopy(doc);
     const result = await clipboard.writeText(prepared.text);
     if (result.ok) {
+      recordCopy(prompt.id);
       markPromptCopied(prompt.id, prompt.title);
     } else {
       liveAnnouncement.value = result.error ?? "Échec de la copie.";
@@ -169,6 +184,9 @@ async function runQuery(): Promise<void> {
     query: filters.value.query,
     categoryId: filters.value.categoryId,
     tagIds: filters.value.tagIds,
+    favoriteIds: favoriteIds.value,
+    frecency: frecency.value,
+    favoritesOnly: favoritesOnly.value,
     limit: DEFAULT_PAGE_LIMIT,
   });
 
@@ -198,6 +216,9 @@ async function loadMore(): Promise<void> {
       query: filters.value.query,
       categoryId: filters.value.categoryId,
       tagIds: filters.value.tagIds,
+      favoriteIds: favoriteIds.value,
+      frecency: frecency.value,
+      favoritesOnly: favoritesOnly.value,
       cursor: nextCursor.value,
       limit: DEFAULT_PAGE_LIMIT,
     });
@@ -223,6 +244,10 @@ watch(
   { deep: false },
 );
 
+watch([favoriteIds, frecency, favoritesOnly], () => {
+  void runQuery();
+});
+
 function setQuery(query: string): void {
   filters.value = { ...filters.value, query };
 }
@@ -239,8 +264,26 @@ function toggleTag(tagId: string): void {
   filters.value = { ...filters.value, tagIds: nextTagIds };
 }
 
+function toggleFavoritesOnly(): void {
+  favoritesOnly.value = !favoritesOnly.value;
+}
+
+function handleToggleFavorite(promptId: string): void {
+  const wasFavorite = isFavorite(promptId);
+  toggleFavorite(promptId);
+  liveAnnouncement.value = wasFavorite
+    ? "Prompt retiré des favoris."
+    : "Prompt ajouté aux favoris.";
+}
+
+function handleResetRanking(): void {
+  resetRanking();
+  liveAnnouncement.value = "Classement réinitialisé.";
+}
+
 function resetFilters(): void {
   filters.value = createDefaultFilters();
+  favoritesOnly.value = false;
   selectedIndex.value = -1;
 }
 
@@ -321,6 +364,7 @@ function handleGlobalKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
+  hydratePersonalState();
   if (typeof window !== "undefined") {
     const clientUrlState = parseCatalogUrl({
       search: window.location.search,
@@ -419,10 +463,15 @@ onBeforeUnmount(() => {
           :matched-count="matchedTotal"
           :total-count="totalCatalogCount"
           :has-active-filters="isFiltered"
+          :favorites-only="favoritesOnly"
+          :favorite-count="favoriteCount"
+          :has-frecency="hasFrecency"
           @update:query="setQuery"
           @update:selected-category-id="setCategoryId"
           @toggle-tag="toggleTag"
+          @toggle-favorites-only="toggleFavoritesOnly"
           @reset="resetFilters"
+          @reset-ranking="handleResetRanking"
         />
 
         <section
@@ -437,9 +486,11 @@ onBeforeUnmount(() => {
             :prompt="prompt"
             :is-selected="index === selectedIndex"
             :is-copied="copiedPromptId === prompt.id"
+            :is-favorite="isFavorite(prompt.id)"
             @select="handleCardSelect"
             @copy="copyPromptDirectly"
             @open-fields="openFieldDrawer"
+            @toggle-favorite="handleToggleFavorite"
           />
         </section>
 

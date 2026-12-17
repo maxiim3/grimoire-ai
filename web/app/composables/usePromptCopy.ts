@@ -33,6 +33,7 @@ export interface PromptCopyEnginePort {
 export interface UsePromptCopyOptions {
   readonly clipboard?: ClipboardPort;
   readonly engine?: PromptCopyEnginePort;
+  readonly onCopied?: (promptId: string) => void;
 }
 
 export function usePromptCopy(
@@ -138,6 +139,7 @@ export function usePromptCopy(
     if (result.ok) {
       copied.value = true;
       copyError.value = null;
+      options.onCopied?.(currentPrompt.id);
       clearResetTimer();
       resetTimer = setTimeout(() => {
         copied.value = false;

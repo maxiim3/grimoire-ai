@@ -78,4 +78,37 @@ describe("usePromptCopy — injectable engine & clipboard seams", () => {
       scope.stop();
     }
   });
+
+  it("invokes onCopied with the Prompt id after a successful copy and skips it on failure", async () => {
+    const clipboard = createInMemoryClipboardAdapter();
+    const onCopied = vi.fn();
+
+    const scope = effectScope();
+    try {
+      const api = scope.run(() =>
+        usePromptCopy(ref(DETAIL), {
+          clipboard,
+          onCopied,
+        }),
+      )!;
+
+      await api.copyPrompt();
+      expect(onCopied).toHaveBeenCalledTimes(1);
+      expect(onCopied).toHaveBeenCalledWith("diagnostiquer-bug");
+
+      const failingApi = scope.run(() =>
+        usePromptCopy(ref(DETAIL), {
+          clipboard: {
+            writeText: async () => ({ ok: false, error: "Clipboard bloqué" }),
+          },
+          onCopied,
+        }),
+      )!;
+
+      await failingApi.copyPrompt();
+      expect(onCopied).toHaveBeenCalledTimes(1);
+    } finally {
+      scope.stop();
+    }
+  });
 });
