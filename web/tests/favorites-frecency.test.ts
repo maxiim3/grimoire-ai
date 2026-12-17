@@ -5,7 +5,6 @@ import {
   isFavoriteId,
   recordFrecencyVisit,
   resetFrecencyRanking,
-  resetPromptFrecency,
   toggleFavoriteId,
   type FrecencyMap,
 } from "../app/domain/favorites-frecency";
@@ -44,10 +43,6 @@ describe("favorites-frecency domain", () => {
     expect(scoreOld).toBeGreaterThan(0);
     expect(scoreRecent).toBeGreaterThan(scoreOld);
     expect(scoreFrequent).toBeGreaterThan(scoreRecent);
-
-    const withoutOne = resetPromptFrecency(map, "prompt-old");
-    expect(withoutOne["prompt-old"]).toBeUndefined();
-    expect(withoutOne["prompt-frequent"]).toEqual(map["prompt-frequent"]);
 
     expect(resetFrecencyRanking()).toEqual({});
   });

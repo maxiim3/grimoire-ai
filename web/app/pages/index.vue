@@ -34,7 +34,6 @@ const clipboard = createBrowserClipboardAdapter();
 const {
   favoriteIds,
   frecency,
-  favoriteCount,
   hasFrecency,
   hydrate: hydratePersonalState,
   isFavorite,
@@ -65,6 +64,9 @@ const items = ref<readonly PromptSummaryView[]>(initialPage.value?.items ?? []);
 const matchedTotal = ref<number>(initialPage.value?.total ?? 0);
 const totalCatalogCount = ref<number>(
   initialPage.value?.totalCatalogCount ?? 0,
+);
+const knownFavoriteCount = ref<number>(
+  initialPage.value?.knownFavoriteCount ?? 0,
 );
 const facetCounts = ref<FacetCounts>(
   initialPage.value?.facetCounts ?? { categories: {}, tags: {} },
@@ -197,6 +199,7 @@ async function runQuery(): Promise<void> {
   items.value = page.items;
   matchedTotal.value = page.total;
   totalCatalogCount.value = page.totalCatalogCount;
+  knownFavoriteCount.value = page.knownFavoriteCount;
   facetCounts.value = page.facetCounts;
   nextCursor.value = page.nextCursor;
   selectedIndex.value = clampSelectedIndex(
@@ -227,6 +230,7 @@ async function loadMore(): Promise<void> {
     }
     items.value = [...items.value, ...page.items];
     matchedTotal.value = page.total;
+    knownFavoriteCount.value = page.knownFavoriteCount;
     facetCounts.value = page.facetCounts;
     nextCursor.value = page.nextCursor;
     liveAnnouncement.value = `${items.value.length} Prompts affichés sur ${matchedTotal.value}.`;
@@ -464,7 +468,7 @@ onBeforeUnmount(() => {
           :total-count="totalCatalogCount"
           :has-active-filters="isFiltered"
           :favorites-only="favoritesOnly"
-          :favorite-count="favoriteCount"
+          :favorite-count="knownFavoriteCount"
           :has-frecency="hasFrecency"
           @update:query="setQuery"
           @update:selected-category-id="setCategoryId"
