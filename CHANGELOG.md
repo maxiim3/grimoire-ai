@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.1.4](https://github.com/maxiim3/grimoire-ai/compare/grimoire-v0.1.3...grimoire-v0.1.4) (2026-12-17)
+
+
+### Fonctionnalités
+
+* **core:** share search engine, synonyms and fields scanner across Raycast and Web ([fdb3ff3](https://github.com/maxiim3/grimoire-ai/commit/fdb3ff3c022d6955fd0936be6b25a4908384dc4c))
+* **raycast:** allow copying raw prompt from Cmd+K when fields are present ([cbe7f81](https://github.com/maxiim3/grimoire-ai/commit/cbe7f81da322147b5dc5596d105dd7e6aa3572fc))
+* **raycast:** copier le prompt brut depuis Cmd+K ([d672626](https://github.com/maxiim3/grimoire-ai/commit/d6726265b11d642e20e75ab3706103b95773b4e3))
+* **web:** add favorites & frecency domain and personal state store ([#25](https://github.com/maxiim3/grimoire-ai/issues/25)) ([7cf51a9](https://github.com/maxiim3/grimoire-ai/commit/7cf51a9dd39dd8a429830fb61f1d598d50cec579))
+* **web:** ADR-0007, favoris et frecency locaux dans la PWA ([58a70f2](https://github.com/maxiim3/grimoire-ai/commit/58a70f24edb5ec76983ad1bf513135c527adae70))
+* **web:** integrate favorites, frecency and reset ranking in PWA UI ([db8f703](https://github.com/maxiim3/grimoire-ai/commit/db8f7034f38ed231aa9efed00cd13fa21a3c5f82))
+* **web:** support favorites and frecency ranking in CatalogEngine ([#25](https://github.com/maxiim3/grimoire-ai/issues/25)) ([612eb36](https://github.com/maxiim3/grimoire-ai/commit/612eb3686e131bcc89a365c4f51c1c3bbd45d00d))
+
+
+### Corrections
+
+* **web:** address issue-25 code review findings ([fca2aa0](https://github.com/maxiim3/grimoire-ai/commit/fca2aa0f7e565877b5b164c7f69c2b239c3e99db))
+
+
+### Performances
+
+* **core:** precompute synonym and word-length bitmasks for 10k search ([73b82e0](https://github.com/maxiim3/grimoire-ai/commit/73b82e07d627a300156651f845da6952f4cfc049))
+
+
+### Documentation
+
+* **adr:** add ADR-0007 local-first personal state and update GLOSSARY ([e913603](https://github.com/maxiim3/grimoire-ai/commit/e9136035a25ce86e8b54feb9c0322714b8736a63))
+
 ## [0.1.3](https://github.com/maxiim3/grimoire-ai/compare/grimoire-v0.1.2...grimoire-v0.1.3) (2026-12-11)
 
 
