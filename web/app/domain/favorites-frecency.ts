@@ -60,19 +60,6 @@ export function computeFrecencyScore(
   return entry.count * Math.pow(0.5, ageDays / FRECENCY_HALF_LIFE_DAYS);
 }
 
-export function resetPromptFrecency(
-  frecency: FrecencyMap,
-  promptId: string,
-): Record<string, FrecencyEntry> {
-  const next: Record<string, FrecencyEntry> = {};
-  for (const [id, entry] of Object.entries(frecency)) {
-    if (id !== promptId) {
-      next[id] = entry;
-    }
-  }
-  return next;
-}
-
 export function resetFrecencyRanking(): Record<string, FrecencyEntry> {
   return {};
 }

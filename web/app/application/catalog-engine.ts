@@ -15,6 +15,7 @@ import type {
 } from "../domain/catalog-schema";
 import {
   computeFrecencyScore,
+  filterKnownFavoriteIds,
   type FrecencyMap,
 } from "../domain/favorites-frecency";
 import {
@@ -70,6 +71,7 @@ export interface QueryPage {
   readonly items: readonly PromptSummaryView[];
   readonly total: number;
   readonly totalCatalogCount: number;
+  readonly knownFavoriteCount: number;
   readonly facetCounts: FacetCounts;
   readonly nextCursor: string | null;
   readonly categories: readonly CatalogCategoryRecord[];
@@ -114,6 +116,7 @@ interface LoadedCatalogState {
   readonly index: CatalogIndex;
   readonly entries: readonly PreparedPromptEntry[];
   readonly entryById: ReadonlyMap<string, PreparedPromptEntry>;
+  readonly knownPromptIds: ReadonlySet<string>;
   readonly bucketFileById: ReadonlyMap<number, string>;
 }
 
@@ -288,6 +291,7 @@ export class CatalogEngine {
       index,
       entries,
       entryById,
+      knownPromptIds: new Set(entryById.keys()),
       bucketFileById,
     };
     this.bucketCache.clear();
@@ -444,6 +448,9 @@ export class CatalogEngine {
     }
 
     const total = orderedEntries.length;
+    const knownFavoriteCount = criteria.favoriteIds
+      ? filterKnownFavoriteIds(criteria.favoriteIds, state.knownPromptIds).length
+      : 0;
     const pageSlice = orderedEntries
       .slice(offset, offset + limit)
       .map((entry) => entry.view);
@@ -453,6 +460,7 @@ export class CatalogEngine {
       items: pageSlice,
       total,
       totalCatalogCount: state.entries.length,
+      knownFavoriteCount,
       facetCounts: {
         categories: categoryCounts,
         tags: tagCounts,

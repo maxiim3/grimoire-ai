@@ -226,4 +226,36 @@ describe("usePersonalState + CatalogEngine integration", () => {
     });
     expect(serialized.search).toBe("");
   });
+
+  it("excludes orphan favorite IDs from displayed knownFavoriteCount while preserving them in storage", async () => {
+    const storage = createMemoryStorage({
+      [FAVORITES_STORAGE_KEY]: JSON.stringify([
+        "p1",
+        "orphan-deleted-prompt",
+        "orphan-personal-2",
+      ]),
+    });
+    const store = createPersonalStateStore({ storage });
+    const state = createPersonalState({ store, isClient: true });
+    state.hydrate();
+
+    const engine = createCatalogEngine({ store: createMinimalStore() });
+    const page = await engine.query({
+      favoriteIds: state.favoriteIds.value,
+      frecency: state.frecency.value,
+      favoritesOnly: false,
+    });
+
+    expect(page.knownFavoriteCount).toBe(1);
+    expect(state.favoriteIds.value).toEqual([
+      "p1",
+      "orphan-deleted-prompt",
+      "orphan-personal-2",
+    ]);
+    expect(store.loadFavorites()).toEqual([
+      "p1",
+      "orphan-deleted-prompt",
+      "orphan-personal-2",
+    ]);
+  });
 });
