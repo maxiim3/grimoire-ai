@@ -27,3 +27,15 @@ _Avoid_: Label, badge
 **Context tag**:
 An open, free-form semantic term (`contextTags`) attached to a **Prompt** to enable contextual and intent-based search (e.g. `bug`, `ci-rouge`, `pr`, `tdd`, `archi`, `onboarding`).
 _Avoid_: Keyword, shortcut
+
+**Favorite**:
+A **Prompt** pinned by the user for instant access at the top of the catalog.
+_Avoid_: Bookmark, star, pin
+
+**Frecency**:
+A local ranking score combining how frequently and how recently a **Prompt** has been used, surfacing habitual **Prompts** first.
+_Avoid_: Popularity, history, recency
+
+**Personal Prompt**:
+A **Prompt** created or customized locally by an individual user, stored outside the shared team catalog.
+_Avoid_: Custom prompt, draft, local snippet

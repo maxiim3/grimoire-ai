@@ -18,6 +18,7 @@ const emit = defineEmits<{
 }>();
 
 const engine = useCatalogEngine();
+const { recordCopy } = usePersonalState();
 const dialogRef = ref<HTMLDialogElement | null>(null);
 const closeButtonRef = ref<HTMLButtonElement | null>(null);
 const loadedDetail = ref<PromptDetailView | null>(null);
@@ -41,7 +42,9 @@ const {
   applyFieldValues,
   clearFieldValues,
   copyPrompt,
-} = usePromptCopy(activeCopyTarget);
+} = usePromptCopy(activeCopyTarget, {
+  onCopied: (promptId) => recordCopy(promptId),
+});
 
 const unfilledNotice = computed(() =>
   formatUnfilledFieldsNotice(unfilledFields.value.length),

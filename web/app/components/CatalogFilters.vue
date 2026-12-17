@@ -13,13 +13,18 @@ const props = defineProps<{
   matchedCount: number;
   totalCount: number;
   hasActiveFilters: boolean;
+  favoritesOnly?: boolean;
+  favoriteCount?: number;
+  hasFrecency?: boolean;
 }>();
 
 const emit = defineEmits<{
   "update:query": [value: string];
   "update:selectedCategoryId": [value: string | null];
   toggleTag: [tagId: string];
+  toggleFavoritesOnly: [];
   reset: [];
+  resetRanking: [];
 }>();
 
 const searchInputRef = ref<HTMLInputElement | null>(null);
@@ -122,6 +127,34 @@ defineExpose({
     </div>
 
     <div class="mt-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer"
+          :class="
+            favoritesOnly
+              ? 'border-amber-500 bg-amber-500 text-white'
+              : 'border-(--border-subtle) bg-(--bg-page) text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary)'
+          "
+          :aria-pressed="Boolean(favoritesOnly)"
+          @click="emit('toggleFavoritesOnly')"
+        >
+          <FavoriteIcon :filled="Boolean(favoritesOnly)" class="h-3.5 w-3.5" />
+          <span>Favoris</span>
+          <span
+            v-if="favoriteCount && favoriteCount > 0"
+            class="rounded px-1 py-0.2 font-mono text-[11px]"
+            :class="
+              favoritesOnly
+                ? 'bg-white/20 text-white'
+                : 'bg-(--bg-subtle) text-(--ink-muted)'
+            "
+          >
+            {{ favoriteCount }}
+          </span>
+        </button>
+      </div>
+
       <div role="group" aria-label="Filtrer par Category">
         <span class="block text-xs font-semibold text-(--ink-muted)">
           Category
@@ -231,6 +264,15 @@ defineExpose({
           <kbd class="ml-2 rounded border border-(--border-subtle) px-1 py-0.5 text-[11px]">↵</kbd>
           copier ou remplir
         </p>
+
+        <button
+          v-if="hasFrecency"
+          type="button"
+          class="rounded-md border border-(--border-subtle) bg-(--bg-page) px-2.5 py-1 text-xs font-medium text-(--ink-secondary) hover:border-(--border-strong) hover:text-(--ink-primary) cursor-pointer"
+          @click="emit('resetRanking')"
+        >
+          Réinitialiser le classement
+        </button>
 
         <button
           v-if="hasActiveFilters"
