@@ -14,6 +14,10 @@ import type {
   PromptSummary,
 } from "../domain/catalog-schema";
 import {
+  computeFrecencyScore,
+  type FrecencyMap,
+} from "../domain/favorites-frecency";
+import {
   ArtifactStoreError,
   type ArtifactStore,
 } from "../infrastructure/artifact-store";
@@ -51,6 +55,10 @@ export interface QueryCriteria {
   readonly tagIds?: readonly string[];
   readonly cursor?: string | null;
   readonly limit?: number;
+  readonly favoriteIds?: readonly string[];
+  readonly frecency?: FrecencyMap;
+  readonly favoritesOnly?: boolean;
+  readonly now?: number;
 }
 
 export interface FacetCounts {
@@ -295,6 +303,16 @@ export class CatalogEngine {
     const hasActiveTags = activeTagIds.length > 0;
     const limit = clampLimit(criteria.limit);
     const offset = parseCursor(criteria.cursor);
+    const favoriteIdSet =
+      criteria.favoriteIds && criteria.favoriteIds.length > 0
+        ? new Set(criteria.favoriteIds)
+        : null;
+    const favoritesOnly = criteria.favoritesOnly === true;
+    const frecency = criteria.frecency;
+    const hasPersonalRanking =
+      favoriteIdSet !== null ||
+      (frecency !== undefined && Object.keys(frecency).length > 0);
+    const now = criteria.now ?? Date.now();
 
     const categoryCounts: Record<string, number> = {};
     for (const cat of state.index.categories) {
@@ -312,6 +330,11 @@ export class CatalogEngine {
     const entries = state.entries;
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i]!;
+
+      // 0. Favorites-only filter check
+      if (favoritesOnly && !favoriteIdSet?.has(entry.view.id)) {
+        continue;
+      }
 
       // 1. Text search check via shared core engine (direct + synonyms + typo fallback)
       let entryScore = 0;
@@ -363,14 +386,55 @@ export class CatalogEngine {
 
     let orderedEntries: readonly PreparedPromptEntry[];
     if (hasTokens && matched.length > 1) {
+      const hasFrecency =
+        frecency !== undefined && Object.keys(frecency).length > 0;
+      const frecencyScores = hasFrecency
+        ? new Array<number>(matched.length)
+        : null;
       const indices = new Array<number>(matched.length);
       for (let i = 0; i < matched.length; i++) {
         indices[i] = i;
+        if (frecencyScores) {
+          frecencyScores[i] = computeFrecencyScore(
+            frecency![matched[i]!.view.id],
+            now,
+          );
+        }
       }
       indices.sort((a, b) => {
         const scoreDiff = scores[b]! - scores[a]!;
         if (scoreDiff !== 0) {
           return scoreDiff;
+        }
+        if (frecencyScores) {
+          const frecencyDiff = frecencyScores[b]! - frecencyScores[a]!;
+          if (frecencyDiff !== 0) {
+            return frecencyDiff;
+          }
+        }
+        return matched[a]!.order - matched[b]!.order;
+      });
+      orderedEntries = indices.map((idx) => matched[idx]!);
+    } else if (!hasTokens && hasPersonalRanking && matched.length > 1) {
+      const frecencyScores = new Array<number>(matched.length);
+      const isFavoriteFlags = new Array<number>(matched.length);
+      const indices = new Array<number>(matched.length);
+      for (let i = 0; i < matched.length; i++) {
+        const id = matched[i]!.view.id;
+        indices[i] = i;
+        isFavoriteFlags[i] = favoriteIdSet?.has(id) ? 1 : 0;
+        frecencyScores[i] = frecency
+          ? computeFrecencyScore(frecency[id], now)
+          : 0;
+      }
+      indices.sort((a, b) => {
+        const favDiff = isFavoriteFlags[b]! - isFavoriteFlags[a]!;
+        if (favDiff !== 0) {
+          return favDiff;
+        }
+        const frecencyDiff = frecencyScores[b]! - frecencyScores[a]!;
+        if (frecencyDiff !== 0) {
+          return frecencyDiff;
         }
         return matched[a]!.order - matched[b]!.order;
       });

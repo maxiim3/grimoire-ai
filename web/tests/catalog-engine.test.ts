@@ -534,3 +534,179 @@ describe("CatalogEngine.prepareCopy & ClipboardPort", () => {
     expect(failedResult.error).toBe("Permission denied");
   });
 });
+
+describe("CatalogEngine — favorites, frecency ranking & resilience", () => {
+  const NOW = Date.UTC(2026, 3, 15, 12, 0, 0);
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  it("without text query, ranks favorites first, then frecency descending, then catalog order", async () => {
+    const store = createInMemoryArtifactStore(
+      buildDataset("rank-v1", SAMPLE_SEEDS),
+    );
+    const engine = createCatalogEngine({ store });
+
+    // Catalog order: tranches-verticales (0), debug-par-la-cause-racine (1), passation-de-contexte (2)
+    // passation-de-contexte is favorite (no frecency) -> should be 1st
+    // debug-par-la-cause-racine has frecency -> should be 2nd
+    // tranches-verticales has neither -> should be 3rd
+    const page = await engine.query({
+      favoriteIds: ["passation-de-contexte"],
+      frecency: {
+        "debug-par-la-cause-racine": { count: 2, lastUsedAt: NOW - DAY_MS },
+      },
+      now: NOW,
+    });
+
+    expect(page.items.map((p) => p.id)).toEqual([
+      "passation-de-contexte",
+      "debug-par-la-cause-racine",
+      "tranches-verticales",
+    ]);
+
+    // Among multiple favorites, frecency breaks ties before catalog order
+    const multiFavPage = await engine.query({
+      favoriteIds: ["tranches-verticales", "passation-de-contexte"],
+      frecency: {
+        "passation-de-contexte": { count: 3, lastUsedAt: NOW },
+        "tranches-verticales": { count: 1, lastUsedAt: NOW - 14 * DAY_MS },
+      },
+      now: NOW,
+    });
+
+    expect(multiFavPage.items.map((p) => p.id)).toEqual([
+      "passation-de-contexte",
+      "tranches-verticales",
+      "debug-par-la-cause-racine",
+    ]);
+  });
+
+  it("with text query, prioritizes search score, then frecency descending as tie-breaker, then catalog order", async () => {
+    const tieSeeds: SeedPrompt[] = [
+      {
+        id: "audit-note-fav",
+        title: "Alpha",
+        categoryId: "decouverte",
+        usageNote: "Lancer un audit rapide",
+        bucketId: 0,
+        rawContent: "Corps",
+      },
+      {
+        id: "audit-title-cold",
+        title: "Audit architecture",
+        categoryId: "decouverte",
+        usageNote: "Note neutre",
+        bucketId: 0,
+        rawContent: "Corps",
+      },
+      {
+        id: "audit-title-hot",
+        title: "Audit sécurité",
+        categoryId: "decouverte",
+        usageNote: "Note neutre",
+        bucketId: 0,
+        rawContent: "Corps",
+      },
+    ];
+
+    const store = createInMemoryArtifactStore(
+      buildDataset("search-frecency-v1", tieSeeds),
+    );
+    const engine = createCatalogEngine({ store });
+
+    // audit-title-cold & audit-title-hot tie on search score (title match),
+    // audit-note-fav has lower search score (usageNote match) even though it is a favorite & has high frecency.
+    // Between the two title matches, audit-title-hot wins via frecency tie-breaker.
+    const page = await engine.query({
+      query: "audit",
+      favoriteIds: ["audit-note-fav"],
+      frecency: {
+        "audit-note-fav": { count: 10, lastUsedAt: NOW },
+        "audit-title-hot": { count: 2, lastUsedAt: NOW - DAY_MS },
+      },
+      now: NOW,
+    });
+
+    expect(page.items.map((p) => p.id)).toEqual([
+      "audit-title-hot",
+      "audit-title-cold",
+      "audit-note-fav",
+    ]);
+  });
+
+  it("filters results and facet counts when favoritesOnly is true", async () => {
+    const store = createInMemoryArtifactStore(
+      buildDataset("fav-filter-v1", SAMPLE_SEEDS),
+    );
+    const engine = createCatalogEngine({ store });
+
+    const page = await engine.query({
+      favoriteIds: ["debug-par-la-cause-racine"],
+      favoritesOnly: true,
+    });
+
+    expect(page.items.map((p) => p.id)).toEqual(["debug-par-la-cause-racine"]);
+    expect(page.total).toBe(1);
+    expect(page.totalCatalogCount).toBe(3);
+    expect(page.facetCounts.categories).toEqual({
+      decouverte: 0,
+      planification: 0,
+      debug: 1,
+      contexte: 0,
+    });
+    expect(page.facetCounts.tags).toEqual({
+      essentiel: 1,
+      "sans-modif": 0,
+      "session-neuve": 0,
+    });
+
+    // favoritesOnly with empty/omitted favoriteIds yields empty results
+    const emptyPage = await engine.query({ favoritesOnly: true });
+    expect(emptyPage.items).toEqual([]);
+    expect(emptyPage.total).toBe(0);
+  });
+
+  it("ignores orphan IDs in favoriteIds and frecency without mutating inputs", async () => {
+    const store = createInMemoryArtifactStore(
+      buildDataset("orphan-v1", SAMPLE_SEEDS),
+    );
+    const engine = createCatalogEngine({ store });
+
+    const favoriteIds = ["orphan-personal-prompt", "passation-de-contexte"];
+    const frecency = {
+      "orphan-personal-prompt": { count: 99, lastUsedAt: NOW },
+      "deleted-prompt": { count: 12, lastUsedAt: NOW },
+      "debug-par-la-cause-racine": { count: 1, lastUsedAt: NOW },
+    };
+
+    const page = await engine.query({
+      favoriteIds,
+      frecency,
+      now: NOW,
+    });
+
+    expect(page.items.map((p) => p.id)).toEqual([
+      "passation-de-contexte",
+      "debug-par-la-cause-racine",
+      "tranches-verticales",
+    ]);
+
+    // Inputs are never mutated or purged
+    expect(favoriteIds).toEqual([
+      "orphan-personal-prompt",
+      "passation-de-contexte",
+    ]);
+    expect(Object.keys(frecency)).toEqual([
+      "orphan-personal-prompt",
+      "deleted-prompt",
+      "debug-par-la-cause-racine",
+    ]);
+
+    // favoritesOnly with only orphan IDs returns empty cleanly
+    const orphanOnlyPage = await engine.query({
+      favoriteIds: ["orphan-personal-prompt"],
+      favoritesOnly: true,
+    });
+    expect(orphanOnlyPage.items).toEqual([]);
+    expect(orphanOnlyPage.total).toBe(0);
+  });
+});
