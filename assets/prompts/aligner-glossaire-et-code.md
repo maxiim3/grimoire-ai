@@ -1,9 +1,10 @@
 ---
 title: "Aligner glossaire et code"
 category: "cadrage"
-usageNote: "Quand des termes métier dérivent entre la doc, le glossaire et le code."
+usageNote: "Audite le vocabulaire métier quand des termes dérivent entre la doc, le glossaire (GLOSSARY.md) et le code."
 tags:
   - "sans-modif"
+  - "skill"
 contextTags:
   - "domain-modeling"
   - "ubiquitous-language"

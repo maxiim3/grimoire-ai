@@ -1,8 +1,9 @@
 ---
 title: "Prototype jetable"
 category: "implementation"
-usageNote: "Avant d'implémenter une idée incertaine de logique, d'état ou d'interface."
-tags: []
+usageNote: "Construit un prototype jetable (spike) minimal pour valider une hypothèse incertaine de logique, d'état ou d'UI."
+tags:
+  - "skill"
 contextTags:
   - "prototype"
   - "spike"

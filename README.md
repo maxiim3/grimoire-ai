@@ -67,15 +67,28 @@ Installe localement l'extension Raycast Grimoire sur ma machine :
 4. Lance `pnpm dev` pour enregistrer l'extension dans Raycast et confirme-moi quand elle est prête afin que je puisse arrêter le serveur de dev.
 ```
 
+## Export Agent Skills (`SKILL.md`)
+
+Les **Prompts** qualifiés par le **Tag** `skill` peuvent être exportés au format standard `SKILL.md` pour être déclenchés automatiquement par un agent IA (Claude Code, Gemini CLI, Cursor…) :
+
+```bash
+pnpm export:skills                      # génère dist/skills/<id>/SKILL.md
+pnpm export:skills --out ~/.claude/skills # installe directement (sans écraser les skills non-Grimoire)
+pnpm export:skills --out .agents/skills   # ou dans le projet courant
+```
+
+Copiez ensuite les dossiers générés dans `.agents/skills/` ou `.claude/skills/` du projet cible (ou dans votre dossier utilisateur `~/.claude/skills/`). Les **Fields** `{{name}}` sont automatiquement convertis en section « Entrées attendues ».
+
 ## Développement et scripts
 
-| Commande | Action |
-| --- | --- |
-| `pnpm dev` | Lance l'extension en mode développement dans Raycast (`ray develop`) |
-| `pnpm test` | Exécute la suite Vitest (incluant la validation intégrale du catalogue embarqué) |
-| `pnpm lint` | Exécute `ray lint` et `eslint .` |
-| `pnpm typecheck` | Vérifie les types TypeScript strict (`tsc --noEmit`) |
-| `pnpm build` | Compile l'extension Raycast dans `dist/` (`ray build -e dist`) |
+| Commande                      | Action                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm dev`                    | Lance l'extension en mode développement dans Raycast (`ray develop`)                        |
+| `pnpm export:skills [outDir]` | Exporte les **Prompts** taggés `skill` en `<outDir>/<id>/SKILL.md` (défaut : `dist/skills`) |
+| `pnpm test`                   | Exécute la suite Vitest (incluant la validation intégrale du catalogue embarqué)            |
+| `pnpm lint`                   | Exécute `ray lint` et `eslint .`                                                            |
+| `pnpm typecheck`              | Vérifie les types TypeScript strict (`tsc --noEmit`)                                        |
+| `pnpm build`                  | Compile l'extension Raycast dans `dist/` (`ray build -e dist`)                              |
 
 ## Documentation et contribution
 

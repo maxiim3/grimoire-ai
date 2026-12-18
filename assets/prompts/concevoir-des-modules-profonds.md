@@ -1,9 +1,10 @@
 ---
 title: "Concevoir des modules profonds"
 category: "planification"
-usageNote: "Quand tu conçois une architecture ou que tu découpes un module avant de coder."
+usageNote: "Conçoit des modules profonds (deep modules, design-it-twice) avant de coder ou découper une architecture."
 tags:
   - "sans-modif"
+  - "skill"
 contextTags:
   - "deep-module"
   - "design-it-twice"

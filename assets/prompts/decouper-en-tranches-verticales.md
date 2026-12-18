@@ -4,6 +4,7 @@ category: "planification"
 usageNote: "Quand une spec ou un plan est prêt et qu'il faut le découper en tickets livrables."
 tags:
   - "sans-modif"
+  - "skill"
 contextTags:
   - "vertical-slice"
   - "tracer-bullet"

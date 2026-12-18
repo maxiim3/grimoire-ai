@@ -11,23 +11,23 @@ const EMBEDDED_PROMPTS_DIR = path.resolve(process.cwd(), "assets/prompts");
 
 const EXPECTED_CATEGORY_COUNTS: Readonly<Record<string, number>> = {
   decouverte: 4,
-  cadrage: 6,
+  cadrage: 5,
   planification: 8,
-  lecture: 9,
-  implementation: 6,
+  lecture: 7,
+  implementation: 5,
   refactoring: 2,
   tests: 4,
   debug: 5,
   relecture: 6,
-  contexte: 4,
-  automatisation: 6,
+  contexte: 3,
+  automatisation: 4,
 };
 
 const RESIDUAL_HTML_ENTITY_PATTERN =
   /&(?:#x[0-9a-fA-F]+|#[0-9]+|quot|lt|gt|amp);/;
 
-describe("Embedded repository catalog (60 Prompts)", () => {
-  it("loads and validates all 60 embedded Prompts across 11 SDLC Categories with contextTags, without keyword, and zero residual {cursor}", async () => {
+describe("Embedded repository catalog (53 Prompts)", () => {
+  it("loads and validates all 53 embedded Prompts across 11 SDLC Categories with contextTags, without keyword, and zero residual {cursor}", async () => {
     const catalog = await loadCatalog(
       new FilesystemCatalogSource(EMBEDDED_PROMPTS_DIR),
     );
@@ -37,8 +37,9 @@ describe("Embedded repository catalog (60 Prompts)", () => {
       "essentiel",
       "sans-modif",
       "session-neuve",
+      "skill",
     ]);
-    expect(catalog.prompts).toHaveLength(60);
+    expect(catalog.prompts).toHaveLength(53);
 
     const categoryCounts: Record<string, number> = {};
     const allowedCategories = new Set(
@@ -87,7 +88,7 @@ describe("Embedded repository catalog (60 Prompts)", () => {
     }
 
     expect(categoryCounts).toEqual(EXPECTED_CATEGORY_COUNTS);
-    expect(promptsWithFieldsCount).toBe(18);
+    expect(promptsWithFieldsCount).toBe(16);
 
     // Ensure no embedded prompt file retains a legacy `keyword:` frontmatter field
     const entries = await readdir(EMBEDDED_PROMPTS_DIR);
@@ -115,7 +116,6 @@ describe("Embedded repository catalog (60 Prompts)", () => {
       ["tracer-bullet", "decouper-en-tranches-verticales"],
       ["write-prd", "synthetiser-en-spec"],
       ["stakeholder", "questionnaire-pour-un-tiers"],
-      ["plain-language", "stop-et-reformule-simplement"],
       ["primary-sources", "enquete-sources-primaires"],
       ["ubiquitous-language", "aligner-glossaire-et-code"],
     ];
@@ -134,8 +134,6 @@ describe("Embedded repository catalog (60 Prompts)", () => {
     const expectedMatches: ReadonlyArray<readonly [string, string]> = [
       ["spawn", "code-review-contre-la-spec"],
       ["subagent", "code-review-contre-la-spec"],
-      ["step-by-step", "revue-point-par-point"],
-      ["step by step", "revue-point-par-point"],
       ["root-cause", "debug-par-la-cause-racine"],
       ["tracer-bullet", "decouper-en-tranches-verticales"],
       ["handoff", "passation-de-contexte"],

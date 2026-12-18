@@ -88,7 +88,7 @@ describe("getPublishedPromptRoutes", () => {
     const entries = readdirSync(PROMPTS_DIR);
     const routes = getPublishedPromptRoutes(entries);
 
-    expect(routes).toHaveLength(60);
+    expect(routes).toHaveLength(53);
     expect(routes).toContain("/prompts/format-de-lecture-des-plans");
     expect(routes).toContain("/prompts/cartographier-l-impact");
     expect(routes).toContain("/prompts/resoudre-des-conflits-de-merge");

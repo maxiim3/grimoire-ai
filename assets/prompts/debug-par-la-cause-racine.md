@@ -1,9 +1,10 @@
 ---
 title: "Debug par la cause racine"
 category: "debug"
-usageNote: "Bug reproductible, ou erreur avec stack trace."
+usageNote: "Diagnostique la cause racine (root cause) par hypothèses et preuves sur un bug reproductible ou une stack trace."
 tags:
   - "essentiel"
+  - "skill"
 contextTags:
   - "bug"
   - "root-cause"

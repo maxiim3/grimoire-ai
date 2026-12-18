@@ -1,10 +1,11 @@
 ---
 title: "Code review contre la spec"
 category: "relecture"
-usageNote: "Après une implémentation, idéalement dans une session neuve."
+usageNote: "Relit un diff contre la spec et les standards (code review) après une implémentation, idéalement en session neuve."
 tags:
   - "sans-modif"
   - "session-neuve"
+  - "skill"
 contextTags:
   - "code-review"
   - "pr"

@@ -54,6 +54,7 @@
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
+    "export:skills": "node scripts/run-export-skills.mjs",
     "export:snippets": "node scripts/run-export-snippets.mjs",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint && eslint .",
