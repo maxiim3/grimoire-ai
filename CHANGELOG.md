@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.5](https://github.com/maxiim3/grimoire-ai/compare/grimoire-v0.1.4...grimoire-v0.1.5) (2026-12-18)
+
+
+### Fonctionnalités
+
+* **skills:** add installed skills inventory to Raycast and webapp ([56516fb](https://github.com/maxiim3/grimoire-ai/commit/56516fbdee4b137c62d83eac854c9ed84b47f808))
+* **skills:** add installed skills inventory to Raycast and webapp ([fa2db58](https://github.com/maxiim3/grimoire-ai/commit/fa2db586c96c535e93d50eef1f07f52c69fb77f4))
+
 ## [0.1.4](https://github.com/maxiim3/grimoire-ai/compare/grimoire-v0.1.3...grimoire-v0.1.4) (2026-12-17)
 
 
