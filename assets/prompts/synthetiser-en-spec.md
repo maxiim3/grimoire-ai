@@ -4,6 +4,7 @@ category: "cadrage"
 usageNote: "Quand la discussion est mûre et qu'il faut figer une spec concise avant de planifier."
 tags:
   - "sans-modif"
+  - "skill"
 contextTags:
   - "spec"
   - "prd"

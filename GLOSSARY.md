@@ -21,7 +21,7 @@ One line telling when to reach for a **Prompt** (e.g. "Bug reproductible, ou err
 _Avoid_: Description, summary
 
 **Tag**:
-A cross-cutting qualifier of a **Prompt** used for filtering. The set is closed: `essentiel` (core habit), `sans-modif` (the agent must not change anything), `session-neuve` (meant for a fresh agent session).
+A cross-cutting qualifier of a **Prompt** used for filtering. The set is closed: `essentiel` (core habit), `sans-modif` (the agent must not change anything), `session-neuve` (meant for a fresh agent session), `skill` (exportable as an agent `SKILL.md` procedure).
 _Avoid_: Label, badge
 
 **Context tag**:

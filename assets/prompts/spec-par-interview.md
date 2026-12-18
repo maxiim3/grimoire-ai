@@ -1,8 +1,9 @@
 ---
 title: "Spec par interview"
 category: "cadrage"
-usageNote: "Quand ton idée est encore floue."
-tags: []
+usageNote: "Clarifie une idée floue par interview (grilling) pour trancher les décisions avant de spécifier."
+tags:
+  - "skill"
 contextTags:
   - "specification"
   - "besoin-flou"

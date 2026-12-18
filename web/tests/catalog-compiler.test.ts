@@ -377,7 +377,7 @@ Corps v2`,
 
     expect(compiled.manifest.promptCount).toBe(publishedFiles.length);
     expect(compiled.index.categories).toHaveLength(11);
-    expect(compiled.index.tags).toHaveLength(3);
+    expect(compiled.index.tags).toHaveLength(4);
     expect(compiled.index.prompts.some((p) => p.id.startsWith("_"))).toBe(
       false,
     );

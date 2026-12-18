@@ -66,7 +66,7 @@ describe("real ../assets/prompts source", () => {
     expect(catalog.prompts).toHaveLength(publishedFiles.length);
     expect(catalog.prompts.some((p) => p.id === "_template")).toBe(false);
     expect(catalog.categories).toHaveLength(11);
-    expect(catalog.tags).toHaveLength(3);
+    expect(catalog.tags).toHaveLength(4);
 
     for (const prompt of catalog.prompts) {
       expect(prompt.rawContent.length).toBeGreaterThan(0);

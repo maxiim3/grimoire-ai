@@ -2,7 +2,8 @@
 title: "Résoudre des conflits de merge"
 category: "relecture"
 usageNote: "Quand un merge Git produit des conflits et qu'il faut préserver l'intention des deux branches."
-tags: []
+tags:
+  - "skill"
 contextTags:
   - "merge-conflict"
   - "git-merge"

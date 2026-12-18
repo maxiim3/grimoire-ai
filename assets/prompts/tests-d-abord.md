@@ -1,8 +1,9 @@
 ---
 title: "Tests d'abord"
 category: "tests"
-usageNote: "Quand le comportement attendu est clair et testable."
-tags: []
+usageNote: "Implémente en TDD (red-green-refactor par tranches verticales) quand le comportement attendu est clair et testable."
+tags:
+  - "skill"
 contextTags:
   - "tdd"
   - "red-green-refactor"

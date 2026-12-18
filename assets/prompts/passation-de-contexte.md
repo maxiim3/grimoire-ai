@@ -1,8 +1,9 @@
 ---
 title: "Passation de contexte"
 category: "contexte"
-usageNote: "Avant un /clear, en fin de journée, ou quand la session s'allonge."
-tags: []
+usageNote: "Rédige une note de handoff (passation de contexte) avant un /clear, en fin de journée ou sur une longue session."
+tags:
+  - "skill"
 contextTags:
   - "handoff"
   - "context-handoff"

@@ -4,6 +4,7 @@ category: "relecture"
 usageNote: "Passer du « make it work » au « make it great » avant de merger une feature, branche, PR/MR ou worktree."
 tags:
   - "sans-modif"
+  - "skill"
 contextTags:
   - "diff-review"
   - "diff-cleanup"

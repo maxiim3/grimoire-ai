@@ -1,0 +1,3 @@
+# Export Agent Skills (`SKILL.md`) via closed `skill` Tag
+
+To let AI coding agents auto-trigger proven procedures from the single Grimoire catalogue without duplicating files or breaking the strict frontmatter schemas (`src/domain/catalog.ts`, `web/app/domain/catalog-schema.ts`), exportable **Prompts** are opted in via the closed `skill` **Tag** in `assets/prompts/config.json`. Running `pnpm export:skills [outDir]` generates `<outDir>/<id>/SKILL.md` (default `dist/skills`, gitignored) with `name: <id>`, `description: "<title> — <usageNote>"`, and converts any `{{name}}` **Fields** outside code blocks into an explicit « Entrées attendues » section so agents infer missing inputs from context or ask the user instead of seeing raw placeholders.

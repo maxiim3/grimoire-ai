@@ -1,8 +1,9 @@
 ---
 title: "Rétro de session"
 category: "contexte"
-usageNote: "Quand une session a dérapé."
-tags: []
+usageNote: "Fait une rétrospective d'environnement agent (règles, skills, hooks) quand une session a dérapé."
+tags:
+  - "skill"
 contextTags:
   - "retro"
   - "retrospective"

@@ -1,8 +1,9 @@
 ---
 title: "Description de PR"
 category: "relecture"
-usageNote: "Quand le travail est prêt à être relu par l'équipe."
-tags: []
+usageNote: "Rédige une description de PR/MR concise à partir du diff quand le travail est prêt pour la revue."
+tags:
+  - "skill"
 contextTags:
   - "pull-request"
   - "pr-description"

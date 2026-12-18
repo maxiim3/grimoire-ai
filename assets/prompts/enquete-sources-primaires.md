@@ -4,6 +4,7 @@ category: "decouverte"
 usageNote: "Pour vérifier un fait technique, une API ou une doc sans réponse de mémoire."
 tags:
   - "sans-modif"
+  - "skill"
 contextTags:
   - "research"
   - "primary-sources"

@@ -1,10 +1,11 @@
 ---
 title: "Plan phasé"
 category: "planification"
-usageNote: "Pour toute tâche non triviale, en plan mode."
+usageNote: "Propose un plan découpé en phases courtes et vérifiables avant de coder une tâche non triviale."
 tags:
   - "essentiel"
   - "sans-modif"
+  - "skill"
 contextTags:
   - "roadmap"
   - "etapes"

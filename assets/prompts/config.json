@@ -68,6 +68,10 @@
     {
       "id": "session-neuve",
       "label": "Session neuve"
+    },
+    {
+      "id": "skill",
+      "label": "Skill"
     }
   ]
 }

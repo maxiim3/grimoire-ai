@@ -37,6 +37,8 @@ export function getTagColor(tagId: TagId): Color {
       return Color.Blue;
     case "session-neuve":
       return Color.Purple;
+    case "skill":
+      return Color.Green;
     default:
       return Color.SecondaryText;
   }
