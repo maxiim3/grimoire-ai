@@ -11,3 +11,4 @@ web/.output/
 web/.data/
 web/.nitro/
 web/dist
+web/.local/

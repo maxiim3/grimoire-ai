@@ -310,6 +310,24 @@ describe("verifyStaticOutput", () => {
     expect(result.metrics.bucketCount).toBe(1);
   });
 
+  it("fails when the personal skills snapshot lands in a published (non-root) build", () => {
+    const { promptsDir, outputDir } = createFixture({
+      baseURL: "/grimoire-ai/",
+    });
+    writeFileSync(join(outputDir, "skills-snapshot.json"), "{}");
+
+    const result = verifyStaticOutput({
+      outputDir,
+      promptsDir,
+      baseURL: "/grimoire-ai/",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain(
+      "Personal skills snapshot must never be published: skills-snapshot.json",
+    );
+  });
+
   it("fails when a published prompt page is missing", () => {
     const { promptsDir, outputDir } = createFixture({
       missingPromptPage: true,
@@ -347,9 +365,9 @@ describe("verifyStaticOutput", () => {
     expect(result.errors.some((e) => e.includes("200.html"))).toBe(true);
     expect(result.errors.some((e) => e.includes("404.html"))).toBe(true);
     expect(result.errors.some((e) => e.includes(".nojekyll"))).toBe(true);
-    expect(
-      result.errors.some((e) => e.includes("catalog-manifest.json")),
-    ).toBe(true);
+    expect(result.errors.some((e) => e.includes("catalog-manifest.json"))).toBe(
+      true,
+    );
   });
 
   it("fails when sqlite or wasm files are present in output", () => {
@@ -497,9 +515,9 @@ describe("verifyStaticOutput", () => {
       baseURL: "/grimoire-ai/",
     });
     expect(missingIn200Result.ok).toBe(false);
-    expect(
-      missingIn200Result.errors.some((e) => e.includes("200.html")),
-    ).toBe(true);
+    expect(missingIn200Result.errors.some((e) => e.includes("200.html"))).toBe(
+      true,
+    );
   });
 
   it("fails when manifest.webmanifest or sw.js is missing", () => {
@@ -534,9 +552,9 @@ describe("verifyStaticOutput", () => {
       baseURL: "/grimoire-ai/",
     });
     expect(badScopeResult.ok).toBe(false);
-    expect(
-      badScopeResult.errors.some((e) => e.includes("start_url")),
-    ).toBe(true);
+    expect(badScopeResult.errors.some((e) => e.includes("start_url"))).toBe(
+      true,
+    );
     expect(badScopeResult.errors.some((e) => e.includes("scope"))).toBe(true);
     expect(badScopeResult.errors.some((e) => e.includes("icon-192.png"))).toBe(
       true,
@@ -602,9 +620,9 @@ describe("verifyStaticOutput", () => {
       baseURL: "/grimoire-ai/",
     });
     expect(missingBaseResult.ok).toBe(false);
-    expect(
-      missingBaseResult.errors.some((e) => e.includes("sw.js")),
-    ).toBe(true);
+    expect(missingBaseResult.errors.some((e) => e.includes("sw.js"))).toBe(
+      true,
+    );
   });
 
   it("fails when index.html is missing the static Content-Security-Policy meta tag", () => {
@@ -634,9 +652,9 @@ describe("verifyStaticOutput", () => {
       baseURL: "/",
     });
     expect(unsafeEvalResult.ok).toBe(false);
-    expect(
-      unsafeEvalResult.errors.some((e) => e.includes("unsafe-eval")),
-    ).toBe(true);
+    expect(unsafeEvalResult.errors.some((e) => e.includes("unsafe-eval"))).toBe(
+      true,
+    );
 
     const externalOrigin = createFixture({
       cspContent:

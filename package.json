@@ -33,6 +33,12 @@
       "title": "Webapp Grimoire",
       "description": "Démarrer, rebuild et piloter le serveur local de la webapp Grimoire",
       "mode": "view"
+    },
+    {
+      "name": "list-skills",
+      "title": "Skills Installés",
+      "description": "Lister les skills d’agents installés en local (Claude Code, Antigravity) avec déclencheurs et agents",
+      "mode": "view"
     }
   ],
   "dependencies": {
@@ -56,6 +62,7 @@
     "dev": "ray develop",
     "export:skills": "node scripts/run-export-skills.mjs",
     "export:snippets": "node scripts/run-export-snippets.mjs",
+    "skills:snapshot": "node scripts/run-skills-snapshot.mjs",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint && eslint .",
     "typecheck": "tsc --noEmit",

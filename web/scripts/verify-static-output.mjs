@@ -20,6 +20,7 @@ const ALLOWED_CSP_SOURCES = new Set([
   "data:",
 ]);
 
+export const SKILL_SNAPSHOT_OUTPUT_FILE = "skills-snapshot.json";
 export const DEFAULT_MAX_CLIENT_JS_GZIP_BYTES = 120 * 1024;
 export const DEFAULT_MAX_INDEX_GZIP_BYTES = 100 * 1024;
 export const DEFAULT_PRERENDER_THRESHOLD = 200;
@@ -458,6 +459,15 @@ export function verifyStaticOutput({
         errors.push(`Missing generated Prompt detail page: ${relPage}`);
       }
     }
+  }
+
+  if (
+    baseURL !== "/" &&
+    existsSync(join(outputDir, SKILL_SNAPSHOT_OUTPUT_FILE))
+  ) {
+    errors.push(
+      `Personal skills snapshot must never be published: ${SKILL_SNAPSHOT_OUTPUT_FILE}`,
+    );
   }
 
   const allFiles = collectFilesRecursive(outputDir);
