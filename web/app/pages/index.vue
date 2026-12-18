@@ -420,7 +420,8 @@ onBeforeUnmount(() => {
             Grimoire
           </h1>
           <p class="mt-1 text-sm text-(--ink-secondary)">
-            Catalogue de <strong class="font-semibold text-(--ink-primary)">Prompts</strong>
+            Catalogue de
+            <strong class="font-semibold text-(--ink-primary)">Prompts</strong>
             éprouvés pour agents IA, classés par
             <strong class="font-semibold text-(--ink-primary)">Category</strong>
             et prêts à copier au clavier.
@@ -445,6 +446,7 @@ onBeforeUnmount(() => {
             </span>
           </div>
 
+          <SkillsNavLink />
           <ThemeToggle />
         </div>
       </div>
@@ -498,10 +500,7 @@ onBeforeUnmount(() => {
           />
         </section>
 
-        <div
-          v-if="nextCursor !== null"
-          class="mt-8 flex justify-center"
-        >
+        <div v-if="nextCursor !== null" class="mt-8 flex justify-center">
           <button
             type="button"
             class="inline-flex items-center gap-2 rounded-lg border border-(--border-strong) bg-(--bg-surface) px-5 py-2.5 text-sm font-semibold text-(--ink-primary) transition-colors hover:border-(--accent) hover:text-(--accent-ink) disabled:opacity-60 cursor-pointer"

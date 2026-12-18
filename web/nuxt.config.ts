@@ -7,6 +7,7 @@ import {
 } from "./app/infrastructure/catalog-compiler";
 import { getPromptRoute } from "./app/utils/catalog";
 import { normalizeBaseUrl } from "./shared/base-url";
+import { shouldServeSkillSnapshot } from "./shared/skill-snapshot";
 import {
   buildPwaManifest,
   buildWorkboxConfig,
@@ -19,6 +20,8 @@ const PROMPTS_SOURCE_DIR = fileURLToPath(
 const COMPILED_CATALOG_DIR = fileURLToPath(
   new URL("./.nuxt/catalog-public", import.meta.url),
 );
+// Instantané personnel des skills (pnpm skills:snapshot), ignoré par git.
+const SKILL_SNAPSHOT_DIR = fileURLToPath(new URL("./.local", import.meta.url));
 
 function buildCatalogArtifacts() {
   const compiled = compileCatalogFromDir(PROMPTS_SOURCE_DIR);
@@ -35,6 +38,11 @@ const promptRoutes =
     ? initialCompiled.index.prompts.map((prompt) => getPromptRoute(prompt.id))
     : [];
 const baseURL = normalizeBaseUrl(process.env.NUXT_APP_BASE_URL);
+const serveSkillSnapshot = shouldServeSkillSnapshot({
+  snapshotDir: SKILL_SNAPSHOT_DIR,
+  baseURL,
+  env: process.env,
+});
 const STATIC_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -75,6 +83,10 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     catalogDir: COMPILED_CATALOG_DIR,
+    public: {
+      // Vrai seulement quand l'instantané local est embarqué dans cette build.
+      skillsSnapshotAvailable: serveSkillSnapshot,
+    },
   },
   hooks: {
     "build:before": () => {
@@ -133,10 +145,13 @@ export default defineNuxtConfig({
         dir: COMPILED_CATALOG_DIR,
         baseURL: "/",
       },
+      ...(serveSkillSnapshot
+        ? [{ dir: SKILL_SNAPSHOT_DIR, baseURL: "/" }]
+        : []),
     ],
     prerender: {
       crawlLinks: true,
-      routes: ["/", "/404.html", ...promptRoutes],
+      routes: ["/", "/404.html", "/skills", ...promptRoutes],
     },
   },
 });
